@@ -275,8 +275,44 @@ fn bridge_regenerate_token(app: AppHandle, rt: State<'_, Runtime>) -> Value {
     st
 }
 
+#[cfg(windows)]
+fn query_msix_startup_enabled() -> Option<bool> {
+    use windows::ApplicationModel::{StartupTask, StartupTaskState};
+    use windows::core::HSTRING;
+    let task = StartupTask::GetAsync(&HSTRING::from("CtrlMateStartup"))
+        .ok()?
+        .get()
+        .ok()?;
+    let st = task.State().ok()?;
+    Some(st == StartupTaskState::Enabled || st == StartupTaskState::EnabledByPolicy)
+}
+
+#[cfg(windows)]
+fn set_msix_startup_enabled(enable: bool) -> Option<bool> {
+    use windows::ApplicationModel::{StartupTask, StartupTaskState};
+    use windows::core::HSTRING;
+    let task = StartupTask::GetAsync(&HSTRING::from("CtrlMateStartup"))
+        .ok()?
+        .get()
+        .ok()?;
+    if enable {
+        let st = task.RequestEnableAsync().ok()?.get().ok()?;
+        Some(st == StartupTaskState::Enabled || st == StartupTaskState::EnabledByPolicy)
+    } else {
+        let _ = task.Disable();
+        Some(false)
+    }
+}
+
 #[tauri::command]
 fn bridge_add_firewall_rule(rt: State<'_, Runtime>) -> Value {
+    if is_msix_package() {
+        return json!({
+            "ok": false,
+            "storeManaged": true,
+            "error": "Microsoft Store 版本已声明局域网通信权限，无需管理员提权；请在 Windows 安全提示中允许局域网访问。",
+        });
+    }
     let port = rt.svc.state.lock().unwrap().config.port;
     match net_helper::add_firewall_rule_elevated(port) {
         Ok(cmd) => json!({ "ok": true, "command": cmd }),
@@ -453,7 +489,7 @@ fn app_get_settings(rt: State<'_, Runtime>) -> Value {
 #[tauri::command]
 fn app_save_settings(app: AppHandle, rt: State<'_, Runtime>, patch: Value) -> Value {
     let mut startup_changed = None;
-    let enriched = {
+    {
         let mut st = rt.svc.state.lock().unwrap();
         if let Some(obj) = patch.as_object() {
             if let Some(v) = obj.get("theme").and_then(|v| v.as_str()) {
@@ -474,21 +510,32 @@ fn app_save_settings(app: AppHandle, rt: State<'_, Runtime>, patch: Value) -> Va
             }
         }
         st.save_settings();
-        st.enriched_settings()
-    };
-
-    if let Some(enable) = startup_changed {
-        let autolaunch = app.autolaunch();
-        let _ = if enable {
-            autolaunch.enable()
-        } else {
-            autolaunch.disable()
-        };
     }
 
-    let _ = app.emit("app:settingsChanged", &enriched);
+    if let Some(enable) = startup_changed {
+        if is_msix_package() {
+            #[cfg(windows)]
+            {
+                if let Some(actual) = set_msix_startup_enabled(enable) {
+                    let mut st = rt.svc.state.lock().unwrap();
+                    st.settings.launch_at_startup = actual;
+                    st.save_settings();
+                }
+            }
+        } else {
+            let autolaunch = app.autolaunch();
+            let _ = if enable {
+                autolaunch.enable()
+            } else {
+                autolaunch.disable()
+            };
+        }
+    }
+
+    let final_enriched = rt.svc.state.lock().unwrap().enriched_settings();
+    let _ = app.emit("app:settingsChanged", &final_enriched);
     refresh_tray(&app, &rt.svc);
-    enriched
+    final_enriched
 }
 
 #[tauri::command]
@@ -705,6 +752,12 @@ pub fn run() {
         .setup(|app| {
             let app_handle = app.handle().clone();
             let state = make_initial_state();
+            #[cfg(windows)]
+            if is_msix_package() {
+                if let Some(enabled) = query_msix_startup_enabled() {
+                    state.lock().unwrap().settings.launch_at_startup = enabled;
+                }
+            }
             let cache_dir = state.lock().unwrap().cache_dir.clone();
             image_pipeline::prune_cache(&cache_dir, 7, 200);
 

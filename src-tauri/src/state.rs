@@ -54,6 +54,16 @@ pub fn get_files_dir() -> PathBuf {
 }
 
 pub fn is_msix_package() -> bool {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::ERROR_INSUFFICIENT_BUFFER;
+        use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
+        let mut len: u32 = 0;
+        let err = unsafe { GetCurrentPackageFullName(&mut len, None) };
+        if err == ERROR_INSUFFICIENT_BUFFER || err.0 == 0 {
+            return true;
+        }
+    }
     std::env::current_exe()
         .ok()
         .and_then(|p| p.to_str().map(|s| s.to_lowercase().contains("\\windowsapps\\")))

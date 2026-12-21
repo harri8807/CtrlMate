@@ -12,3 +12,4 @@ Thumbs.db
 relay/.wrangler/
 relay/node_modules/
 src-tauri/target/
+dist-store/

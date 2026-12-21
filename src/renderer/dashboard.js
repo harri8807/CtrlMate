@@ -436,6 +436,7 @@ function applyAboutAndSettings(s) {
     if ($('settingAutoUpdateRow')) $('settingAutoUpdateRow').style.display = 'none';
     if ($('btnCheckUpdate')) $('btnCheckUpdate').style.display = 'none';
     if ($('updateBanner')) $('updateBanner').style.display = 'none';
+    if ($('firewallBtn')) $('firewallBtn').style.display = 'none';
   } else if (s.latestUpdate) {
     renderUpdateInfo(s.latestUpdate);
   }
