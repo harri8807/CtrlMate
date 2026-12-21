@@ -1,19 +1,24 @@
-from urllib.parse import quote
+use crate::net_helper::url_encode;
 
+/// Embedded 180x180 full-bleed iOS Apple Touch Icon PNG (zero external file dependency).
+pub const APPLE_TOUCH_ICON_PNG: &[u8] = include_bytes!("../../src/assets/apple-touch-icon.png");
 
-def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: str = "") -> str:
-    """Zero-app Apple-style mobile companion page for iPhone Safari (connectivity test + quick transfer)."""
-    safe_device = (
-        (device_name or "Windows PC")
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-    )
-    safe_token = token.replace('"', "")
-    safe_token_url = quote(safe_token, safe="")
-    safe_lan = lan_url.replace('"', "")
-    safe_relay = (relay_url or "").replace('"', "")
-    return f"""<!DOCTYPE html>
+pub fn render_mobile_html(device_name: &str, token: &str, lan_url: &str) -> String {
+    let safe_device = if device_name.is_empty() {
+        "Windows PC"
+    } else {
+        device_name
+    }
+    .replace('&', "&amp;")
+    .replace('<', "&lt;")
+    .replace('>', "&gt;");
+
+    let safe_token = token.replace('"', "");
+    let safe_token_url = url_encode(&safe_token);
+    let safe_lan = lan_url.replace('"', "");
+
+    format!(
+        r##"<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -181,7 +186,7 @@ def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: st
 
 <script>
 const TOKEN = "{safe_token}";
-const CFG = {{ lanUrl: "{safe_lan}", relayUrl: "{safe_relay}", token: TOKEN }};
+const CFG = {{ lanUrl: "{safe_lan}", token: TOKEN }};
 let latestPcItem = null;
 let lastSeenItemKey = "";
 
@@ -326,7 +331,6 @@ document.getElementById("copyPcBtn").onclick = async () => {{
     const dlUrl = "/api/file/" + encodeURIComponent(latestPcItem.id) + "?download=1&token=" + encodeURIComponent(TOKEN);
     const fname = latestPcItem.originalName || latestPcItem.filename || "CtrlMate_File";
     try {{
-      // For smaller files (<25MB), try native iOS Share Sheet ("存储到文件" / 发微信); otherwise direct Safari download
       if ((latestPcItem.sizeBytes || 0) <= 25 * 1024 * 1024 && navigator.canShare) {{
         const resp = await fetch(dlUrl);
         const blob = await resp.blob();
@@ -405,4 +409,6 @@ setInterval(() => {{
 </script>
 </body>
 </html>
-"""
+"##
+    )
+}

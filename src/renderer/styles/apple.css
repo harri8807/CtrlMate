@@ -343,6 +343,10 @@ html, body {
   flex-shrink: 0;
 }
 
+.segmented-control.two-cols {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 :root[data-theme="light"] .segmented-control {
   background: rgba(0, 0, 0, 0.06);
   border-color: rgba(0, 0, 0, 0.05);

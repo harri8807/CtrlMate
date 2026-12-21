@@ -10,8 +10,8 @@
 <body>
   <div class="app-shell">
     <!-- Custom Frameless Titlebar -->
-    <div class="titlebar">
-      <div class="titlebar-brand">
+    <div class="titlebar" data-tauri-drag-region>
+      <div class="titlebar-brand" data-tauri-drag-region>
         <span class="brand-icon-wrap">
           <img class="brand-icon" src="../assets/icon.svg" alt="CtrlMate" />
           <span class="brand-dot" id="brandDot"></span>
@@ -55,7 +55,6 @@
           </div>
           <div style="display: flex; gap: 5px; flex-wrap: wrap;">
             <span class="status-pill online" id="lanBadge">● 局域网就绪</span>
-            <span class="status-pill" id="relayBadge">5G中继未开</span>
           </div>
         </div>
 
@@ -71,9 +70,8 @@
       </div>
 
       <!-- Segmented Navigation -->
-      <div class="segmented-control">
+      <div class="segmented-control two-cols">
         <button class="seg-btn active" data-tab="history">流转历史</button>
-        <button class="seg-btn" data-tab="relay">跨网中继 (5G)</button>
         <button class="seg-btn" data-tab="settings">偏好设置</button>
       </div>
 
@@ -99,56 +97,7 @@
         </div>
       </div>
 
-      <!-- Tab 2: Relay (Company Wi-Fi / 5G) -->
-      <div class="tab-panel" id="tab-relay">
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">🌐 跨网中继（解决公司 Wi-Fi 隔离 & 手机 5G）</span>
-            <span class="status-pill" id="relayDetailBadge">未启用</span>
-          </div>
-          <p style="font-size: 11.5px; color: var(--text-secondary); line-height: 1.55; margin-bottom: 12px;">
-            在家优先走毫秒级局域网直连；当你在公司 Wi-Fi 隔离环境或手机开 5G 时，通过你自己 1 分钟免费部署的 Cloudflare Worker 中继（10 分钟自动焚毁、不落盘）无感互通。
-          </p>
-
-          <div class="setting-row" style="padding-top: 0;">
-            <div>
-              <div class="setting-label">启用跨网中继</div>
-              <div class="setting-desc">后台低频拉取手机 5G 发来的文字与图片，并同步电脑剪贴板</div>
-            </div>
-            <label class="ios-switch">
-              <input type="checkbox" id="relayEnabledToggle" />
-              <span class="ios-slider"></span>
-            </label>
-          </div>
-
-          <div class="field" style="margin-top: 8px;">
-            <label>Cloudflare Worker 中继地址（HTTPS）</label>
-            <input class="apple-input" id="relayUrlInput" placeholder="https://ctrlmate-relay.yourname.workers.dev" />
-          </div>
-
-          <div class="field">
-            <label>专属通信密钥（Token，与 Worker 环境变量一致）</label>
-            <input class="apple-input" id="relayTokenInput" placeholder="自动复用配对 Token" />
-          </div>
-
-          <div class="btn-row">
-            <button class="btn btn-primary" id="saveRelayBtn">保存并应用</button>
-            <button class="btn btn-secondary" id="testRelayBtn">测试连通性</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title" style="margin-bottom: 6px;">⚡ 1 分钟免费部署你的私有中继</div>
-          <div style="font-size: 11.5px; color: var(--text-secondary); line-height: 1.6;">
-            仓库内置了开箱即用的 <span class="code-chip">relay/</span> 目录（Cloudflare Workers + KV 免费额度：单张图片最高支持 20MB，10 分钟自动过期销毁）：<br />
-            1. 进入 <span class="code-chip">relay/</span> 执行 <span class="code-chip">npx wrangler kv namespace create CTRLMATE_KV</span><br />
-            2. 将生成的 KV ID 填入 <span class="code-chip">wrangler.toml</span> 并执行 <span class="code-chip">npx wrangler deploy</span><br />
-            3. 将上方密钥配置到 Worker 的 <span class="code-chip">CTRLMATE_TOKEN</span>，再填回此处即可！
-          </div>
-        </div>
-      </div>
-
-      <!-- Tab 3: Settings -->
+      <!-- Tab 2: Settings -->
       <div class="tab-panel" id="tab-settings">
         <div class="card">
           <div class="card-title" style="margin-bottom: 4px;">核心行为</div>
@@ -274,6 +223,7 @@
   </div>
 
   <div class="toast" id="toast"></div>
+  <script src="./tauri-bridge.js"></script>
   <script src="./dashboard.js"></script>
 </body>
 </html>

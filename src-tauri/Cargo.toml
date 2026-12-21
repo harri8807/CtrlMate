@@ -1,0 +1,82 @@
+[package]
+name = "ctrlmate"
+version = "0.2.0"
+description = "Ctrl+V, from your iPhone — seamless iPhone × Windows clipboard, photo & file transfer companion (zero iOS app required)."
+authors = ["o_mesut"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.90"
+
+[lib]
+name = "ctrlmate_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-opener = "2"
+
+drag = "2.2"
+heic-decoder = "0.1.1"
+
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", features = ["multipart"] }
+tower-http = { version = "0.6", features = ["cors", "limit"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp", "tiff"] }
+kamadak-exif = "0.6"
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+ipconfig = "0.3.5"
+
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+uuid = { version = "1", features = ["v4"] }
+rand = "0.9"
+regex = "1"
+percent-encoding = "2"
+mime_guess = "2"
+dirs = "6"
+futures-util = "0.3"
+tokio-util = { version = "0.7", features = ["io"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Com",
+  "Win32_System_LibraryLoader",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Shell",
+  "Win32_Graphics_Gdi",
+  "Win32_System_SystemInformation",
+  "Foundation",
+  "Foundation_Collections",
+  "Globalization",
+  "Graphics_Imaging",
+  "Media_Ocr",
+  "Storage_Streams",
+  "Security_Cryptography",
+] }
+
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["multipart"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

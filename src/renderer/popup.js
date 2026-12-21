@@ -17,9 +17,8 @@ function renderPopup(item) {
   currentItem = item;
   if (!item) return;
 
-  const isRelay = item.channel === 'relay';
-  $('popBadge').className = isRelay ? 'tag relay' : 'tag in';
-  $('popBadge').textContent = isRelay ? '5G中继' : '局域网';
+  $('popBadge').className = 'tag in';
+  $('popBadge').textContent = '局域网';
 
   const content = $('popContent');
   const actions = $('popActions');

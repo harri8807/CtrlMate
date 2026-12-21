@@ -63,22 +63,12 @@ function renderStatus(st) {
     lanBadge.textContent = '局域网异常';
   }
 
-  renderRelayBadges(st.relayStatus || { enabled: st.relayEnabled, connected: false });
-
   // Populate settings inputs
   const cfg = st.config || {};
   $('autoCopyToggle').checked = cfg.autoCopyIncoming !== false;
   $('autoSyncPcToggle').checked = cfg.autoSyncPcClipboard !== false;
   $('autoOcrToggle').checked = Boolean(cfg.autoOcrOnImage);
   $('portInput').value = cfg.port || 38421;
-
-  $('relayEnabledToggle').checked = Boolean(cfg.relayEnabled);
-  if (document.activeElement !== $('relayUrlInput')) {
-    $('relayUrlInput').value = cfg.relayUrl || '';
-  }
-  if (document.activeElement !== $('relayTokenInput')) {
-    $('relayTokenInput').value = cfg.relayToken || cfg.token || '';
-  }
 
   // NIC list
   const sel = $('nicSelect');
@@ -96,27 +86,6 @@ function renderStatus(st) {
     sel.appendChild(opt);
   });
   sel.value = cfg.preferredIp || '';
-}
-
-function renderRelayBadges(rs) {
-  const topBadge = $('relayBadge');
-  const detailBadge = $('relayDetailBadge');
-  if (!rs || !rs.enabled) {
-    topBadge.className = 'status-pill';
-    topBadge.textContent = '5G中继未开';
-    detailBadge.className = 'status-pill';
-    detailBadge.textContent = '未启用';
-  } else if (rs.connected) {
-    topBadge.className = 'status-pill relay';
-    topBadge.textContent = '● 5G中继在线';
-    detailBadge.className = 'status-pill online';
-    detailBadge.textContent = '● 已连接';
-  } else {
-    topBadge.className = 'status-pill warn';
-    topBadge.textContent = '5G中继重连中';
-    detailBadge.className = 'status-pill warn';
-    detailBadge.textContent = rs.lastError ? `异常: ${rs.lastError}` : '连接中...';
-  }
 }
 
 function renderHistory() {
@@ -137,11 +106,9 @@ function renderHistory() {
         ? '<span class="tag in">iPhone → PC</span>'
         : '<span class="tag out">PC → iPhone</span>';
       const chBadge =
-        item.channel === 'relay'
-          ? '<span class="tag relay">5G中继</span>'
-          : item.channel === 'lan'
-            ? '<span class="tag">局域网</span>'
-            : '<span class="tag">本机剪贴板</span>';
+        item.channel === 'lan'
+          ? '<span class="tag">局域网</span>'
+          : '<span class="tag">本机剪贴板</span>';
 
       if (item.kind === 'image') {
         const formatBadge =
@@ -370,6 +337,21 @@ dropzone.addEventListener('drop', async (e) => {
   await stageFilesToPhone(paths);
 });
 
+if (typeof window.ctrlmateAPI.onNativeFileDrop === 'function') {
+  window.ctrlmateAPI.onNativeFileDrop(async (ev) => {
+    if (ev.type === 'hover') {
+      dropzone.classList.add('dragover');
+    } else if (ev.type === 'leave') {
+      dropzone.classList.remove('dragover');
+    } else if (ev.type === 'drop') {
+      dropzone.classList.remove('dragover');
+      if (ev.paths && ev.paths.length) {
+        await stageFilesToPhone(ev.paths);
+      }
+    }
+  });
+}
+
 // Window & Hero buttons
 $('themeBtn').onclick = async () => {
   const next = (appSettings.theme || 'light') === 'light' ? 'dark' : 'light';
@@ -394,71 +376,6 @@ $('clearHistoryBtn').onclick = async () => {
   historyItems = [];
   renderHistory();
   showToast('已清空流转历史');
-};
-
-// Relay actions
-$('relayEnabledToggle').onchange = async (e) => {
-  const enabled = Boolean(e.target.checked);
-  const relayUrl = $('relayUrlInput').value.trim();
-  const relayToken = $('relayTokenInput').value.trim();
-
-  if (enabled && !relayUrl) {
-    e.target.checked = false;
-    showToast('请先填写 Cloudflare Worker 中继地址');
-    return;
-  }
-
-  // Optimistically reflect disabled state immediately so UI never lingers on "重连中"
-  if (!enabled) {
-    renderRelayBadges({ enabled: false, connected: false, lastError: null });
-  }
-
-  try {
-    const st = await window.ctrlmateAPI.saveBridgeConfig({
-      relayEnabled: enabled,
-      relayUrl,
-      relayToken,
-    });
-    renderStatus(st);
-    showToast(enabled ? '✓ 已开启跨网中继' : '已关闭跨网中继');
-  } catch (err) {
-    e.target.checked = !enabled;
-    showToast(`操作失败: ${err.message}`);
-  }
-};
-
-$('saveRelayBtn').onclick = async () => {
-  try {
-    const st = await window.ctrlmateAPI.saveBridgeConfig({
-      relayEnabled: $('relayEnabledToggle').checked,
-      relayUrl: $('relayUrlInput').value.trim(),
-      relayToken: $('relayTokenInput').value.trim(),
-    });
-    renderStatus(st);
-    showToast('✓ 跨网中继配置已保存');
-  } catch (err) {
-    showToast(`保存失败: ${err.message}`);
-  }
-};
-
-$('testRelayBtn').onclick = async () => {
-  const url = $('relayUrlInput').value.trim();
-  const tok = $('relayTokenInput').value.trim();
-  if (!url) {
-    showToast('请先填写 Cloudflare Worker 地址');
-    return;
-  }
-  $('testRelayBtn').disabled = true;
-  $('testRelayBtn').textContent = '检测中...';
-  try {
-    const res = await window.ctrlmateAPI.testRelay({ relayUrl: url, relayToken: tok });
-    showToast(res && res.ok ? '✓ 中继连接成功（5G/公司网可用）' : '连接失败，请检查地址与密钥');
-  } catch (err) {
-    showToast(`连接失败: ${err.message}`);
-  } finally {
-    $('testRelayBtn').disabled = false;
-    $('testRelayBtn').textContent = '测试连通性';
-  }
 };
 
 // Settings toggles
@@ -647,8 +564,6 @@ window.ctrlmateAPI.onStatusSync((st) => {
     renderHistory();
   }
 });
-
-window.ctrlmateAPI.onRelayStatus((rs) => renderRelayBadges(rs));
 
 window.ctrlmateAPI.onClipboardItem(({ item }) => {
   if (!item || item.simulated) return;

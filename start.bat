@@ -1,3 +1,7 @@
 @echo off
 cd /d "%~dp0"
-npm start
+if exist "src-tauri\target\release\ctrlmate.exe" (
+  start "" "src-tauri\target\release\ctrlmate.exe"
+) else (
+  npm run dev
+)

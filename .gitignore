@@ -11,3 +11,4 @@ native/__pycache__/
 Thumbs.db
 relay/.wrangler/
 relay/node_modules/
+src-tauri/target/

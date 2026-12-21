@@ -1,6 +1,5 @@
 const $ = (id) => document.getElementById(id);
 let pairInfo = null;
-let qrMode = 'lan';
 
 function showToast(msg) {
   const el = $('toast');
@@ -16,21 +15,8 @@ function applyTheme(theme) {
 
 function renderQr() {
   if (!pairInfo) return;
-  const qrBox = $('qrBox');
-  const urlText = $('activeUrlText');
-
-  if (qrMode === 'relay') {
-    if (!pairInfo.relayMobileUrl || !pairInfo.relayQrSvg) {
-      qrBox.innerHTML = '<div style="font-size:12px; color:#555; padding:12px;">尚未配置 5G 中继地址<br/>请先在主界面「跨网中继」中填写 Cloudflare Worker 地址</div>';
-      urlText.textContent = '未配置 Cloudflare 中继';
-      return;
-    }
-    qrBox.innerHTML = pairInfo.relayQrSvg;
-    urlText.textContent = pairInfo.relayMobileUrl;
-  } else {
-    qrBox.innerHTML = pairInfo.lanQrSvg || '无法生成二维码';
-    urlText.textContent = pairInfo.mobileUrl || '';
-  }
+  $('qrBox').innerHTML = pairInfo.lanQrSvg || '无法生成二维码';
+  $('activeUrlText').textContent = pairInfo.mobileUrl || '';
 }
 
 function renderPairInfo(info) {
@@ -43,14 +29,6 @@ function renderPairInfo(info) {
   $('cfgToken').textContent = info.token || '';
   $('fwCmdText').textContent = info.firewallCommand || '';
 
-  if (info.relayUrl) {
-    const rtok = encodeURIComponent(info.relayToken || info.token || '');
-    $('cfgRelayRow').style.display = 'flex';
-    $('cfgRelaySync').textContent = `${info.relayUrl}/api/sync?raw=1&token=${rtok}`;
-  } else {
-    $('cfgRelayRow').style.display = 'none';
-  }
-
   renderQr();
 }
 
@@ -61,15 +39,6 @@ document.querySelectorAll('.seg-btn').forEach((btn) => {
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
   });
 });
-
-$('qrModeLanBtn').onclick = () => {
-  qrMode = 'lan';
-  renderQr();
-};
-$('qrModeRelayBtn').onclick = () => {
-  qrMode = 'relay';
-  renderQr();
-};
 
 $('copyActiveUrlBtn').onclick = async () => {
   const txt = $('activeUrlText').textContent;
@@ -109,6 +78,14 @@ $('copyFwBtn').onclick = async () => {
 
 $('closeBtn').onclick = () => window.ctrlmateAPI.hideWindow();
 window.ctrlmateAPI.onSettingsChanged((s) => applyTheme(s.theme));
+window.ctrlmateAPI.onStatusSync(() => {
+  window.ctrlmateAPI.getPairingInfo().then(renderPairInfo).catch(() => {});
+});
+if (window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen) {
+  window.__TAURI__.event.listen('ctrlmate:wizardRefresh', () => {
+    window.ctrlmateAPI.getPairingInfo().then(renderPairInfo).catch(() => {});
+  });
+}
 
 async function init() {
   const s = await window.ctrlmateAPI.getSettings();

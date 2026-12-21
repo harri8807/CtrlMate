@@ -1,0 +1,77 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CtrlMate",
+  "version": "0.2.0",
+  "identifier": "com.huangsh.ctrlmate",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "dashboard",
+        "title": "CtrlMate",
+        "url": "renderer/dashboard.html",
+        "width": 460,
+        "height": 700,
+        "minWidth": 420,
+        "minHeight": 580,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": true,
+        "visible": false,
+        "center": true
+      },
+      {
+        "label": "wizard",
+        "title": "CtrlMate · 配对 iPhone",
+        "url": "renderer/wizard.html",
+        "width": 520,
+        "height": 670,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": false,
+        "visible": false,
+        "center": true
+      },
+      {
+        "label": "popup",
+        "title": "CtrlMate 通知",
+        "url": "renderer/popup.html",
+        "width": 372,
+        "height": 276,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "headerImage": null
+      }
+    }
+  }
+}
