@@ -1,5 +1,6 @@
 import asyncio
 import time
+import urllib.request
 from typing import Any, Callable, Coroutine, Dict, Optional
 
 import aiohttp
@@ -79,8 +80,25 @@ class RelayClient:
     async def _ensure_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
             timeout = aiohttp.ClientTimeout(total=15)
-            self._session = aiohttp.ClientSession(timeout=timeout)
+            self._session = aiohttp.ClientSession(timeout=timeout, trust_env=True)
         return self._session
+
+    def _get_proxy_url(self, target_url: str) -> Optional[str]:
+        """Respect Windows System Proxy (IE/WinINET registry) as well as env HTTP(S)_PROXY."""
+        try:
+            proxies = urllib.request.getproxies()
+            scheme = "https" if (target_url or "").lower().startswith("https://") else "http"
+            proxy = proxies.get(scheme) or proxies.get("http") or proxies.get("all")
+            if not proxy:
+                return None
+            if "://" not in proxy:
+                proxy = f"http://{proxy}"
+            # aiohttp supports http/https proxies directly
+            if proxy.lower().startswith(("http://", "https://")):
+                return proxy
+        except Exception:
+            pass
+        return None
 
     async def stop(self):
         self.enabled = False
@@ -107,7 +125,8 @@ class RelayClient:
             return {"ok": False, "error": "Relay URL is empty"}
         try:
             sess = await self._ensure_session()
-            async with sess.get(f"{url}/api/ping", headers={"X-DropMate-Token": token}) as resp:
+            proxy = self._get_proxy_url(url)
+            async with sess.get(f"{url}/api/ping", headers={"X-DropMate-Token": token}, proxy=proxy) as resp:
                 data = await resp.json()
                 return {"ok": resp.status == 200 and bool(data.get("ok")), "data": data, "status": resp.status}
         except Exception as exc:
@@ -118,10 +137,12 @@ class RelayClient:
             return False
         try:
             sess = await self._ensure_session()
+            proxy = self._get_proxy_url(self.relay_url)
             async with sess.post(
                 f"{self.relay_url}/api/pc/clipboard",
                 headers=self._headers(),
                 json={"kind": "text", "text": text, "hash": text_hash, "ts": time.time()},
+                proxy=proxy,
             ) as resp:
                 return resp.status == 200
         except Exception:
@@ -132,6 +153,7 @@ class RelayClient:
             return False
         try:
             sess = await self._ensure_session()
+            proxy = self._get_proxy_url(self.relay_url)
             headers = self._headers()
             headers["Content-Type"] = "image/png"
             headers["X-Filename"] = filename or "pc_clipboard.png"
@@ -140,6 +162,7 @@ class RelayClient:
                 f"{self.relay_url}/api/pc/image",
                 headers=headers,
                 data=png_bytes,
+                proxy=proxy,
             ) as resp:
                 return resp.status == 200
         except Exception:
@@ -152,6 +175,7 @@ class RelayClient:
             from urllib.parse import quote
 
             sess = await self._ensure_session()
+            proxy = self._get_proxy_url(self.relay_url)
             headers = self._headers()
             headers["Content-Type"] = mime_type or "application/octet-stream"
             headers["X-Filename"] = quote(filename or "file.bin")
@@ -160,6 +184,7 @@ class RelayClient:
                 f"{self.relay_url}/api/pc/file",
                 headers=headers,
                 data=raw_bytes,
+                proxy=proxy,
             ) as resp:
                 return resp.status == 200
         except Exception:
@@ -170,9 +195,11 @@ class RelayClient:
         while self.enabled:
             try:
                 sess = await self._ensure_session()
+                proxy = self._get_proxy_url(self.relay_url)
                 async with sess.get(
                     f"{self.relay_url}/api/pc/inbox",
                     headers=self._headers(),
+                    proxy=proxy,
                 ) as resp:
                     if resp.status == 200:
                         data = await resp.json()
@@ -185,7 +212,7 @@ class RelayClient:
 
                         items = data.get("items") or []
                         for entry in items:
-                            await self._process_relay_entry(sess, entry)
+                            await self._process_relay_entry(sess, entry, proxy)
                     elif resp.status == 401:
                         self.connected = False
                         self.last_error = "Relay Token 不匹配 (401)"
@@ -206,7 +233,9 @@ class RelayClient:
 
             await asyncio.sleep(backoff)
 
-    async def _process_relay_entry(self, sess: aiohttp.ClientSession, entry: Dict[str, Any]):
+    async def _process_relay_entry(
+        self, sess: aiohttp.ClientSession, entry: Dict[str, Any], proxy: Optional[str] = None
+    ):
         eid = str(entry.get("id") or "")
         if not eid:
             return
@@ -227,6 +256,7 @@ class RelayClient:
                 async with sess.get(
                     f"{self.relay_url}/api/pc/inbox/{eid}/blob",
                     headers=self._headers(),
+                    proxy=proxy,
                 ) as resp:
                     if resp.status == 200:
                         raw = await resp.read()
@@ -245,6 +275,6 @@ class RelayClient:
 
         # Acknowledge / burn after read
         try:
-            await sess.delete(f"{self.relay_url}/api/pc/inbox/{eid}", headers=self._headers())
+            await sess.delete(f"{self.relay_url}/api/pc/inbox/{eid}", headers=self._headers(), proxy=proxy)
         except Exception:
             pass
