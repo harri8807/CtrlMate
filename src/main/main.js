@@ -3,18 +3,32 @@ const path = require('path');
 const fs = require('fs');
 const { NativeBridge } = require('./bridge');
 const { createTrayIcon, createDragBadgeIcon } = require('./trayIcon');
+const { checkForUpdates, downloadAndInstallUpdate } = require('./updater');
 const pkg = require('../../package.json');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 const SETTINGS_PATH = path.join(app.getPath('userData'), 'dropmate-settings.json');
+
+function isMsixPackage() {
+  if (process.windowsStore) return true;
+  const exePath = String(process.execPath || '').toLowerCase();
+  if (exePath.includes('\\windowsapps\\')) return true;
+  return false;
+}
+
+const IS_STORE_BUILD = isMsixPackage();
 
 const DEFAULT_SETTINGS = {
   theme: 'dark',
   showPopupOnReceive: true,
   popupAutoHideSec: 9,
   launchAtStartup: false,
+  autoCheckUpdate: true,
+  githubRepo: 'harri8807/DropMate',
   globalHotkey: 'CommandOrControl+Alt+D',
 };
+
+let latestUpdateInfo = null;
 
 let settings = { ...DEFAULT_SETTINGS };
 let tray = null;
@@ -43,6 +57,8 @@ function getEnrichedSettings() {
     appVersion: pkg.version || app.getVersion(),
     author: (pkg.author && pkg.author.name) || 'o_mesut',
     authorUrl: (pkg.author && pkg.author.url) || 'https://x.com/o_mesut_',
+    latestUpdate: latestUpdateInfo,
+    isStoreBuild: IS_STORE_BUILD,
   };
 }
 
@@ -377,6 +393,46 @@ function setupIPC() {
 
   ipcMain.handle('app:getSettings', () => getEnrichedSettings());
   ipcMain.handle('app:saveSettings', (_e, patch) => saveSettings(patch));
+  ipcMain.handle('app:checkUpdate', async (_e, repoOverride) => {
+    if (IS_STORE_BUILD) {
+      return {
+        ok: false,
+        storeManaged: true,
+        error: 'Microsoft Store 版本由应用商店自动更新',
+      };
+    }
+    const repo = repoOverride || settings.githubRepo || 'harri8807/DropMate';
+    const res = await checkForUpdates({
+      repo,
+      currentVersion: pkg.version || app.getVersion(),
+    });
+    if (res.ok) {
+      latestUpdateInfo = res;
+      broadcast('app:updateStatus', res);
+    }
+    return res;
+  });
+  ipcMain.handle('app:installUpdate', async (_e, updateInfo) => {
+    if (IS_STORE_BUILD) {
+      return {
+        ok: false,
+        storeManaged: true,
+        error: 'Microsoft Store 版本由应用商店自动更新',
+      };
+    }
+    const info = updateInfo || latestUpdateInfo;
+    const res = await downloadAndInstallUpdate(info, PROJECT_ROOT, (progress) => {
+      broadcast('app:updateProgress', progress);
+    });
+    if (res && res.ok && res.shouldQuit) {
+      setTimeout(() => {
+        isQuitting = true;
+        if (bridge) bridge.stop();
+        app.quit();
+      }, 600);
+    }
+    return res;
+  });
   ipcMain.handle('app:openExternal', (_e, url) => {
     if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
       return shell.openExternal(url);
@@ -481,6 +537,22 @@ if (!gotLock) {
         }
       });
     } catch {}
+
+    // Silent auto-check for GitHub Releases 8s after launch (disabled in Microsoft Store / MSIX builds)
+    if (!IS_STORE_BUILD && settings.autoCheckUpdate) {
+      setTimeout(async () => {
+        try {
+          const res = await checkForUpdates({
+            repo: settings.githubRepo || 'harri8807/DropMate',
+            currentVersion: pkg.version || app.getVersion(),
+          });
+          if (res.ok) {
+            latestUpdateInfo = res;
+            broadcast('app:updateStatus', res);
+          }
+        } catch {}
+      }, 8000);
+    }
   });
 
   app.on('will-quit', () => {

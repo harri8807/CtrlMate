@@ -23,6 +23,25 @@
     </div>
 
     <div class="scroll-body">
+      <!-- Auto-Update Available Banner (matching PodMate) -->
+      <section id="updateBanner" class="update-banner">
+        <div class="update-banner-head">
+          <div style="min-width:0;">
+            <div id="updateBannerTitle" style="font-size:13px;font-weight:600;">发现新版本</div>
+            <div id="updateBannerSub" style="font-size:11px;color:var(--text-secondary);margin-top:2px;">点击立即在线更新</div>
+          </div>
+          <div style="display:flex;gap:5px;flex-shrink:0;">
+            <button id="btnBannerInstall" class="btn btn-xs btn-primary">立即更新</button>
+            <button id="btnBannerBrowser" class="btn btn-xs btn-secondary">浏览器</button>
+          </div>
+        </div>
+        <div id="updateNotes" class="update-notes" style="display:none;"></div>
+        <div id="updateProgressTrack" class="progress-track">
+          <div id="updateProgressFill" class="progress-fill"></div>
+        </div>
+        <div id="updateSpeedLine" style="display:none;font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);"></div>
+      </section>
+
       <!-- Connection Hero Card -->
       <div class="hero-card">
         <div class="status-row">
@@ -173,6 +192,28 @@
               <span class="ios-slider"></span>
             </label>
           </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">开机自启动</div>
+              <div class="setting-desc">随 Windows 启动静默驻留系统托盘</div>
+            </div>
+            <label class="ios-switch">
+              <input type="checkbox" id="launchAtStartupToggle" />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+
+          <div id="settingAutoUpdateRow" class="setting-row">
+            <div>
+              <div class="setting-label">启动时自动检查更新</div>
+              <div class="setting-desc">自动检测 GitHub Releases 新版本（支持国内镜像加速）</div>
+            </div>
+            <label class="ios-switch">
+              <input type="checkbox" id="autoCheckUpdateToggle" checked />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
         </div>
 
         <div class="card">
@@ -201,9 +242,33 @@
           </div>
         </div>
 
-        <div style="text-align: center; font-size: 11px; color: var(--text-tertiary); padding-bottom: 4px;">
-          DropMate · 全局快捷键 <span class="code-chip">Ctrl+Alt+D</span> · MIT License
-        </div>
+        <!-- About Card (matching PodMate) -->
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">关于</span>
+            <button id="btnCheckUpdate" class="icon-link">检查更新</button>
+          </div>
+          <div class="kv-list">
+            <div class="kv-row">
+              <span class="kv-key">作者</span>
+              <a id="aboutAuthor" class="kv-val kv-link" href="https://x.com/o_mesut_" title="https://x.com/o_mesut_">o_mesut</a>
+            </div>
+            <div class="kv-row">
+              <span class="kv-key">当前版本</span>
+              <span id="aboutVersion" class="kv-val mono">v0.1.0</span>
+            </div>
+            <div class="kv-row">
+              <span class="kv-key">开源仓库</span>
+              <a id="aboutRepoLink" class="kv-val kv-link" href="https://github.com/harri8807/DropMate" title="https://github.com/harri8807/DropMate">harri8807/DropMate</a>
+            </div>
+            <div class="kv-row">
+              <span class="kv-key">姊妹应用</span>
+              <a id="aboutPodmateLink" class="kv-val kv-link" href="https://github.com/harri8807/airpods-win-client" title="PodMate (AirPods Win Client)">PodMate</a>
+            </div>
+          </div>
+        </section>
+
+        <div id="footerVersion" class="footer-version">DropMate · v0.1.0 · Author: o_mesut · 快捷键 Ctrl+Alt+D</div>
       </div>
     </div>
   </div>

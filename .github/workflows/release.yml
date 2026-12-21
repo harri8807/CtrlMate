@@ -1,0 +1,103 @@
+name: Release DropMate
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate release notes
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $repo = $env:GITHUB_REPOSITORY
+          $notes = @()
+
+          if (Test-Path "CHANGELOG.md") {
+            $lines = Get-Content "CHANGELOG.md" -Encoding UTF8
+            $capture = $false
+            $section = @()
+            foreach ($line in $lines) {
+              if ($line -match "^##\s+\[?$([regex]::Escape($tag))\]?(\s|$)") {
+                $capture = $true
+                continue
+              }
+              if ($capture -and $line -match "^##\s+") {
+                break
+              }
+              if ($capture) {
+                $section += $line
+              }
+            }
+            $sectionText = ($section -join "`n").Trim()
+            if ($sectionText) {
+              $notes += "## 更新内容 / What's Changed"
+              $notes += ""
+              $notes += $sectionText
+              $notes += ""
+            }
+          }
+
+          $prevTag = (git tag --sort=-v:refname | Where-Object { $_ -ne $tag } | Select-Object -First 1)
+          if ($prevTag) {
+            $commits = git log "$prevTag..$tag" --pretty=format:"- %s (%h)"
+          } else {
+            $commits = git log "$tag" --pretty=format:"- %s (%h)"
+          }
+          if ($commits) {
+            $notes += "## Commits"
+            $notes += ""
+            $notes += $commits
+            $notes += ""
+          }
+          if ($prevTag) {
+            $notes += "**Full Changelog**: https://github.com/$repo/compare/$prevTag...$tag"
+          }
+
+          ($notes -join "`n") | Set-Content -Path "release-notes.md" -Encoding UTF8
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Node dependencies
+        run: npm install
+
+      - name: Build standalone native bridge.exe
+        shell: pwsh
+        run: |
+          Set-Location native
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+          python -m PyInstaller --noconfirm --onefile --console --name bridge --collect-all pillow_heif --collect-all winrt --collect-all aiohttp --collect-all qrcode bridge.py
+
+      - name: Build Windows Setup.exe and Portable.exe
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npm run build:win
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "DropMate ${{ github.ref_name }}"
+          body_path: release-notes.md
+          files: |
+            dist/DropMate-Setup-*.exe
+            dist/DropMate-Portable-*.exe

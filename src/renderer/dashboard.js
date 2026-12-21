@@ -1,6 +1,7 @@
 let appSettings = {};
 let bridgeState = null;
 let historyItems = [];
+let latestUpdateInfo = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -435,6 +436,129 @@ $('autoCopyToggle').onchange = (e) => window.dropmateAPI.saveBridgeConfig({ auto
 $('autoSyncPcToggle').onchange = (e) => window.dropmateAPI.saveBridgeConfig({ autoSyncPcClipboard: e.target.checked });
 $('autoOcrToggle').onchange = (e) => window.dropmateAPI.saveBridgeConfig({ autoOcrOnImage: e.target.checked });
 $('showPopupToggle').onchange = (e) => window.dropmateAPI.saveSettings({ showPopupOnReceive: e.target.checked });
+$('launchAtStartupToggle').onchange = (e) => window.dropmateAPI.saveSettings({ launchAtStartup: e.target.checked });
+$('autoCheckUpdateToggle').onchange = (e) => window.dropmateAPI.saveSettings({ autoCheckUpdate: e.target.checked });
+
+function renderUpdateInfo(info) {
+  if (!info) return;
+  latestUpdateInfo = info;
+  const banner = $('updateBanner');
+  if (!info.ok || !info.hasUpdate) {
+    banner.classList.remove('show');
+    return;
+  }
+  $('updateBannerTitle').textContent = `发现新版本 v${info.latestVersion}`;
+  $('updateBannerSub').textContent = info.asset
+    ? `将自动下载 ${info.asset.name} 并覆盖安装`
+    : '点击立即更新或打开 GitHub Releases 下载';
+  if (info.notes) {
+    $('updateNotes').textContent = info.notes;
+    $('updateNotes').style.display = 'block';
+  } else {
+    $('updateNotes').style.display = 'none';
+  }
+  banner.classList.add('show');
+}
+
+function applyAboutAndSettings(s) {
+  if (!s) return;
+  appSettings = s;
+  applyTheme(s.theme);
+  $('showPopupToggle').checked = s.showPopupOnReceive !== false;
+  $('launchAtStartupToggle').checked = Boolean(s.launchAtStartup);
+  $('autoCheckUpdateToggle').checked = s.autoCheckUpdate !== false;
+
+  const ver = s.appVersion || '0.1.0';
+  const author = s.author || 'o_mesut';
+  const authorUrl = s.authorUrl || 'https://x.com/o_mesut_';
+  const repo = s.githubRepo || 'harri8807/DropMate';
+
+  $('versionPill').textContent = `v${ver}`;
+  $('aboutVersion').textContent = `v${ver}`;
+  $('aboutAuthor').textContent = author;
+  $('aboutAuthor').setAttribute('href', authorUrl);
+  $('aboutAuthor').setAttribute('title', authorUrl);
+  $('aboutRepoLink').textContent = repo;
+  $('aboutRepoLink').setAttribute('href', `https://github.com/${repo}`);
+  $('aboutRepoLink').setAttribute('title', `https://github.com/${repo}`);
+  $('footerVersion').textContent = `DropMate · v${ver} · Author: ${author} · 快捷键 Ctrl+Alt+D`;
+
+  if (s.isStoreBuild) {
+    if ($('settingAutoUpdateRow')) $('settingAutoUpdateRow').style.display = 'none';
+    if ($('btnCheckUpdate')) $('btnCheckUpdate').style.display = 'none';
+    if ($('updateBanner')) $('updateBanner').style.display = 'none';
+  } else if (s.latestUpdate) {
+    renderUpdateInfo(s.latestUpdate);
+  }
+}
+
+$('btnCheckUpdate').onclick = async () => {
+  const btn = $('btnCheckUpdate');
+  btn.disabled = true;
+  btn.textContent = '检查中…';
+  try {
+    const repo = (appSettings && appSettings.githubRepo) || 'harri8807/DropMate';
+    const res = await window.dropmateAPI.checkUpdate(repo);
+    renderUpdateInfo(res);
+    if (!res.ok) {
+      showToast(res.error || '检查更新失败');
+    } else if (res.hasUpdate) {
+      showToast(`发现新版本 v${res.latestVersion}`);
+    } else {
+      showToast(res.message || '当前已是最新版本');
+    }
+  } catch (err) {
+    showToast(`检查更新失败：${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '检查更新';
+  }
+};
+
+$('btnBannerBrowser').onclick = () => {
+  const repo = (appSettings && appSettings.githubRepo) || 'harri8807/DropMate';
+  const url =
+    (latestUpdateInfo && latestUpdateInfo.asset && latestUpdateInfo.asset.downloadUrl) ||
+    (latestUpdateInfo && latestUpdateInfo.htmlUrl) ||
+    `https://github.com/${repo}/releases`;
+  window.dropmateAPI.openExternal(url);
+};
+
+$('btnBannerInstall').onclick = async () => {
+  const btn = $('btnBannerInstall');
+  btn.disabled = true;
+  btn.textContent = '更新中…';
+  $('updateProgressTrack').classList.add('show');
+  $('updateProgressFill').style.width = '4%';
+  $('updateSpeedLine').style.display = 'block';
+  $('updateSpeedLine').textContent = '';
+  try {
+    const res = await window.dropmateAPI.installUpdate(latestUpdateInfo);
+    if (res && res.ok) {
+      $('updateProgressFill').style.width = '100%';
+      showToast(res.message || '更新完成');
+    } else {
+      showToast((res && res.error) || '更新失败');
+    }
+  } catch (err) {
+    const cleanMsg = String(err.message || err).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/i, '');
+    showToast(`更新失败：${cleanMsg}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '立即更新';
+  }
+};
+
+['aboutAuthor', 'aboutRepoLink', 'aboutPodmateLink'].forEach((id) => {
+  const el = $(id);
+  if (el) {
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      const href = el.getAttribute('href');
+      if (href) window.dropmateAPI.openExternal(href);
+    });
+  }
+});
 
 $('saveNetBtn').onclick = async () => {
   try {
@@ -471,9 +595,23 @@ $('regenTokenBtn').onclick = async () => {
 
 // Live events from main process
 window.dropmateAPI.onSettingsChanged((s) => {
-  appSettings = s;
-  applyTheme(s.theme);
-  $('showPopupToggle').checked = s.showPopupOnReceive !== false;
+  applyAboutAndSettings(s);
+});
+
+window.dropmateAPI.onUpdateStatus((info) => {
+  renderUpdateInfo(info);
+});
+
+window.dropmateAPI.onUpdateProgress((p) => {
+  if (p && typeof p.percent === 'number') {
+    $('updateProgressTrack').classList.add('show');
+    $('updateProgressFill').style.width = `${p.percent}%`;
+    $('btnBannerInstall').textContent = `下载 ${p.percent}%`;
+    const speedLine = $('updateSpeedLine');
+    speedLine.style.display = 'block';
+    const src = p.sourceLabel ? ` · ${p.sourceLabel}` : '';
+    speedLine.textContent = `${p.receivedMB || '0.0'} / ${p.totalMB || '?'} MB · ${p.speedText || ''}${src}`;
+  }
 });
 
 window.dropmateAPI.onStatusSync((st) => {
@@ -493,9 +631,8 @@ window.dropmateAPI.onClipboardItem(({ item }) => {
 });
 
 async function init() {
-  appSettings = await window.dropmateAPI.getSettings();
-  applyTheme(appSettings.theme);
-  $('showPopupToggle').checked = appSettings.showPopupOnReceive !== false;
+  const s = await window.dropmateAPI.getSettings();
+  applyAboutAndSettings(s);
 
   try {
     const st = await window.dropmateAPI.getStatus();

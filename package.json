@@ -7,6 +7,10 @@
   },
   "license": "MIT",
   "description": "Apple-style seamless clipboard and photo transfer companion between iPhone and Windows (zero iOS app required, LAN + 5G/Cloudflare Relay dual-mode, HEIC auto-convert, offline OCR).",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/harri8807/DropMate.git"
+  },
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
