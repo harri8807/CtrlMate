@@ -2,7 +2,9 @@
 
 **iPhone × Windows 零 App 无感剪贴板与传图伴侣**（PodMate 姊妹产品）
 
-> **Author**: [o_mesut](https://x.com/o_mesut_) · **License**: MIT · **Version**: `v0.1.0`
+> **Author**: [o_mesut](https://x.com/o_mesut_) · **License**: MIT · **Version**: `v0.1.0` · [English](./README.md) · [下载最新版](https://github.com/harri8807/DropMate/releases)
+
+![DropMate 演示：iPhone 传图直达 Windows Ctrl+V 与离线 OCR](./docs/demo.gif)
 
 专为 **iPhone + Windows 双持党** 打造的苹果风磨砂玻璃桌面客户端：手机端 **零 App 安装**（通过原生 iOS 快捷指令 + 内置移动网页即可使用），支持 **在家局域网毫秒级直连** 与 **公司 Wi-Fi 隔离 / 5G 私有 Cloudflare Workers 中继** 双通道。
 
