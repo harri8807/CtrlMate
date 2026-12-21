@@ -1,3 +1,6 @@
+from urllib.parse import quote
+
+
 def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: str = "") -> str:
     """Zero-app Apple-style mobile companion page for iPhone Safari (connectivity test + quick transfer)."""
     safe_device = (
@@ -7,6 +10,7 @@ def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: st
         .replace(">", "&gt;")
     )
     safe_token = token.replace('"', "")
+    safe_token_url = quote(safe_token, safe="")
     safe_lan = lan_url.replace('"', "")
     safe_relay = (relay_url or "").replace('"', "")
     return f"""<!DOCTYPE html>
@@ -15,28 +19,34 @@ def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: st
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="DropMate" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0f1014" media="(prefers-color-scheme: dark)" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.json?token={safe_token_url}" />
 <title>DropMate · {safe_device}</title>
 <style>
   :root {{
-    --bg: #0f1014;
-    --card: rgba(255,255,255,0.08);
-    --border: rgba(255,255,255,0.12);
-    --text: #f5f5f7;
-    --sub: rgba(235,235,245,0.62);
-    --blue: #0a84ff;
-    --green: #30d158;
+    --bg: #f2f2f7;
+    --card: rgba(255,255,255,0.88);
+    --border: rgba(0,0,0,0.08);
+    --text: #1c1c1e;
+    --sub: rgba(60,60,67,0.62);
+    --blue: #007aff;
+    --green: #28cd41;
     --orange: #ff9f0a;
   }}
-  @media (prefers-color-scheme: light) {{
+  @media (prefers-color-scheme: dark) {{
     :root {{
-      --bg: #f2f2f7;
-      --card: rgba(255,255,255,0.88);
-      --border: rgba(0,0,0,0.08);
-      --text: #1c1c1e;
-      --sub: rgba(60,60,67,0.62);
-      --blue: #007aff;
-      --green: #28cd41;
+      --bg: #0f1014;
+      --card: rgba(255,255,255,0.08);
+      --border: rgba(255,255,255,0.12);
+      --text: #f5f5f7;
+      --sub: rgba(235,235,245,0.62);
+      --blue: #0a84ff;
+      --green: #30d158;
     }}
   }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }}
@@ -57,7 +67,12 @@ def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: st
     justify-content: space-between;
     padding: 4px 2px;
   }}
-  .brand {{ font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }}
+  .brand-row {{ display: flex; align-items: center; gap: 10px; }}
+  .brand-logo {{
+    width: 36px; height: 36px; border-radius: 9px; display: block; flex-shrink: 0;
+    box-shadow: 0 3px 10px rgba(0, 92, 230, 0.24);
+  }}
+  .brand {{ font-size: 21px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }}
   .pill {{
     font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px;
     background: rgba(48,209,88,0.18); color: var(--green); display: inline-flex; align-items: center; gap: 6px;
@@ -113,9 +128,12 @@ def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: st
 </head>
 <body>
   <div class="header">
-    <div>
-      <div class="brand">DropMate</div>
-      <div class="meta">{safe_device}</div>
+    <div class="brand-row">
+      <img class="brand-logo" src="/apple-touch-icon.png" alt="DropMate" />
+      <div>
+        <div class="brand">DropMate</div>
+        <div class="meta">{safe_device}</div>
+      </div>
     </div>
     <span class="pill" id="connPill"><span class="dot"></span>已连接局域网</span>
   </div>

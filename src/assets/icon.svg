@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Authentic Apple macOS/iOS continuous-curvature squircle (936x936 centered at 512,512) -->
+    <path id="squirclePath"
+          d="M 364,44 L 660,44
+             C 772,44 828,44 871,65.8
+             C 908.6,85 939,115.4 958.2,153
+             C 980,196 980,252 980,364
+             L 980,660
+             C 980,772 980,828 958.2,871
+             C 939,908.6 908.6,939 871,958.2
+             C 828,980 772,980 660,980
+             L 364,980
+             C 252,980 196,980 153,958.2
+             C 115.4,939 85,908.6 65.8,871
+             C 44,828 44,772 44,660
+             L 44,364
+             C 44,252 44,196 65.8,153
+             C 85,115.4 115.4,85 153,65.8
+             C 196,44 252,44 364,44 Z" />
+
+    <clipPath id="squircleClip">
+      <use href="#squirclePath" />
+    </clipPath>
+
+    <!-- Primary Apple Sequoia Sky-to-Sapphire-to-Indigo Mesh Backdrop -->
+    <linearGradient id="bgMain" x1="14%" y1="4%" x2="86%" y2="96%">
+      <stop offset="0%" stop-color="#38CCFF" />
+      <stop offset="32%" stop-color="#0A84FF" />
+      <stop offset="72%" stop-color="#0B5CF0" />
+      <stop offset="100%" stop-color="#3A42F2" />
+    </linearGradient>
+
+    <!-- Soft overhead studio skylight (wide silky wash, no hard hotspot) -->
+    <radialGradient id="topBloom" cx="28%" cy="6%" r="78%">
+      <stop offset="0%" stop-color="#A8F2FF" stop-opacity="0.52" />
+      <stop offset="48%" stop-color="#3EC4FF" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#0A84FF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Bottom-right iris/periwinkle richness -->
+    <radialGradient id="bottomIris" cx="88%" cy="90%" r="58%">
+      <stop offset="0%" stop-color="#8B64FF" stop-opacity="0.56" />
+      <stop offset="52%" stop-color="#5B52E8" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#0B5CF0" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Bottom-left translucent aqua depth -->
+    <radialGradient id="leftAqua" cx="12%" cy="84%" r="52%">
+      <stop offset="0%" stop-color="#2AD8FF" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#0A84FF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Subtle inner glass bevel stroke -->
+    <linearGradient id="innerRim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55" />
+      <stop offset="22%" stop-color="#FFFFFF" stop-opacity="0.14" />
+      <stop offset="78%" stop-color="#9BD8FF" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.24" />
+    </linearGradient>
+
+    <!-- Outer wireless arc pearlescent glass gradient -->
+    <linearGradient id="arcOuterGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.90" />
+      <stop offset="58%" stop-color="#EBF6FF" stop-opacity="0.76" />
+      <stop offset="100%" stop-color="#C8E8FF" stop-opacity="0.52" />
+    </linearGradient>
+
+    <!-- Middle wireless arc crisp luminous gradient -->
+    <linearGradient id="arcMidGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98" />
+      <stop offset="65%" stop-color="#F2F9FF" stop-opacity="0.90" />
+      <stop offset="100%" stop-color="#DAEFFF" stop-opacity="0.74" />
+    </linearGradient>
+
+    <!-- Sculpted pearl-white droplet body -->
+    <linearGradient id="dropBodyGrad" x1="34%" y1="6%" x2="68%" y2="98%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="60%" stop-color="#F7FBFF" />
+      <stop offset="88%" stop-color="#E2F2FF" />
+      <stop offset="100%" stop-color="#C7E6FF" />
+    </linearGradient>
+
+    <!-- Subtle bottom refraction bounce inside droplet -->
+    <radialGradient id="dropBounce" cx="56%" cy="84%" r="36%">
+      <stop offset="0%" stop-color="#5AD8FF" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Silky ambient halo behind center emblem -->
+    <radialGradient id="centerHalo" cx="50%" cy="56%" r="34%">
+      <stop offset="0%" stop-color="#7AE8FF" stop-opacity="0.32" />
+      <stop offset="60%" stop-color="#2BB0FF" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#0A84FF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Clean elevation shadow for arcs -->
+    <filter id="arcShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#002070" flood-opacity="0.26" />
+    </filter>
+
+    <!-- Sculptural drop shadow for hero water droplet -->
+    <filter id="dropShadow" x="-30%" y="-25%" width="160%" height="165%">
+      <feDropShadow dx="0" dy="20" stdDeviation="22" flood-color="#001A66" flood-opacity="0.34" />
+    </filter>
+  </defs>
+
+  <g clip-path="url(#squircleClip)">
+    <!-- Rich seamless layered mesh backdrop -->
+    <rect x="44" y="44" width="936" height="936" fill="url(#bgMain)" />
+    <rect x="44" y="44" width="936" height="936" fill="url(#topBloom)" />
+    <rect x="44" y="44" width="936" height="936" fill="url(#bottomIris)" />
+    <rect x="44" y="44" width="936" height="936" fill="url(#leftAqua)" />
+
+    <!-- Subtle glow behind emblem -->
+    <circle cx="512" cy="548" r="320" fill="url(#centerHalo)" />
+
+    <!-- Outer Wireless Signal Arc (cx=512, cy=534, r=318, stroke=56, 276° sweep) -->
+    <path
+      d="M 299.2,770.3
+         A 318,318 0 1,1 724.8,770.3"
+      fill="none"
+      stroke="url(#arcOuterGrad)"
+      stroke-width="56"
+      stroke-linecap="round"
+      filter="url(#arcShadow)" />
+
+    <!-- Middle Wireless Signal Arc (cx=512, cy=534, r=210, stroke=56, 272° sweep) -->
+    <path
+      d="M 366.1,685.1
+         A 210,210 0 1,1 657.9,685.1"
+      fill="none"
+      stroke="url(#arcMidGrad)"
+      stroke-width="56"
+      stroke-linecap="round"
+      filter="url(#arcShadow)" />
+
+    <!-- Hero Center Sculpted Water Drop (apex 414, base 748, width 228) -->
+    <g filter="url(#dropShadow)">
+      <path
+        d="M 512,414
+           C 521,414 529,424 544,450
+           C 579,510 626,568 626,634
+           C 626,697 575,748 512,748
+           C 449,748 398,697 398,634
+           C 398,568 445,510 480,450
+           C 495,424 503,414 512,414 Z"
+        fill="url(#dropBodyGrad)" />
+
+      <!-- Subtle bottom sky caustic refraction inside droplet -->
+      <path
+        d="M 512,414
+           C 521,414 529,424 544,450
+           C 579,510 626,568 626,634
+           C 626,697 575,748 512,748
+           C 449,748 398,697 398,634
+           C 398,568 445,510 480,450
+           C 495,424 503,414 512,414 Z"
+        fill="url(#dropBounce)" />
+
+      <!-- Delicate glossy specular rim highlight inside upper-left of droplet -->
+      <path
+        d="M 488,494
+           C 461,540 434,584 435,632
+           C 436,656 446,678 461,694
+           C 451,675 449,654 450,632
+           C 451,590 472,549 494,508
+           C 498,500 493,489 488,494 Z"
+        fill="#FFFFFF"
+        opacity="0.82" />
+    </g>
+
+    <!-- Crisp subtle inner glass rim stroke (inset via clip + 14px double-width trick) -->
+    <use href="#squirclePath" fill="none" stroke="url(#innerRim)" stroke-width="14" />
+  </g>
+</svg>

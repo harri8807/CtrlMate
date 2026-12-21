@@ -2,7 +2,7 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, nativeImage, glo
 const path = require('path');
 const fs = require('fs');
 const { NativeBridge } = require('./bridge');
-const { createTrayIcon, createDragBadgeIcon } = require('./trayIcon');
+const { getAppIconPath, createTrayIcon, createDragBadgeIcon } = require('./trayIcon');
 const { checkForUpdates, downloadAndInstallUpdate } = require('./updater');
 const pkg = require('../../package.json');
 
@@ -19,7 +19,7 @@ function isMsixPackage() {
 const IS_STORE_BUILD = isMsixPackage();
 
 const DEFAULT_SETTINGS = {
-  theme: 'dark',
+  theme: 'light',
   showPopupOnReceive: true,
   popupAutoHideSec: 9,
   launchAtStartup: false,
@@ -99,6 +99,7 @@ function createDashboardWindow() {
     height: 700,
     minWidth: 420,
     minHeight: 580,
+    icon: getAppIconPath(),
     frame: false,
     transparent: true,
     resizable: true,
@@ -209,6 +210,7 @@ function createWizardWindow() {
   wizardWin = new BrowserWindow({
     width: 520,
     height: 670,
+    icon: getAppIconPath(),
     frame: false,
     transparent: true,
     resizable: false,

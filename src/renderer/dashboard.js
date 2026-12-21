@@ -14,7 +14,7 @@ function showToast(msg) {
 }
 
 function applyTheme(theme) {
-  const isLight = theme === 'light';
+  const isLight = theme !== 'dark';
   document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
   $('themeBtn').textContent = isLight ? '☀️' : '🌙';
 }
@@ -372,7 +372,7 @@ dropzone.addEventListener('drop', async (e) => {
 
 // Window & Hero buttons
 $('themeBtn').onclick = async () => {
-  const next = appSettings.theme === 'light' ? 'dark' : 'light';
+  const next = (appSettings.theme || 'light') === 'light' ? 'dark' : 'light';
   appSettings = await window.dropmateAPI.saveSettings({ theme: next });
   applyTheme(appSettings.theme);
 };
@@ -471,16 +471,12 @@ function applyAboutAndSettings(s) {
   const ver = s.appVersion || '0.1.0';
   const author = s.author || 'o_mesut';
   const authorUrl = s.authorUrl || 'https://x.com/o_mesut_';
-  const repo = s.githubRepo || 'harri8807/DropMate';
 
   $('versionPill').textContent = `v${ver}`;
   $('aboutVersion').textContent = `v${ver}`;
   $('aboutAuthor').textContent = author;
   $('aboutAuthor').setAttribute('href', authorUrl);
   $('aboutAuthor').setAttribute('title', authorUrl);
-  $('aboutRepoLink').textContent = repo;
-  $('aboutRepoLink').setAttribute('href', `https://github.com/${repo}`);
-  $('aboutRepoLink').setAttribute('title', `https://github.com/${repo}`);
   $('footerVersion').textContent = `DropMate · v${ver} · Author: ${author} · 快捷键 Ctrl+Alt+D`;
 
   if (s.isStoreBuild) {
@@ -549,7 +545,7 @@ $('btnBannerInstall').onclick = async () => {
   }
 };
 
-['aboutAuthor', 'aboutRepoLink', 'aboutPodmateLink'].forEach((id) => {
+['aboutAuthor', 'aboutPodmateLink'].forEach((id) => {
   const el = $(id);
   if (el) {
     el.addEventListener('click', (e) => {

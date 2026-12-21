@@ -4,6 +4,8 @@
  * All payloads expire automatically in 10 minutes (TTL = 600s) and burn-after-read on PC pickup.
  */
 
+import { getAppleTouchIconBytes } from './iconData.js';
+
 const TTL_SEC = 600;
 
 function json(data, status = 200) {
@@ -50,19 +52,29 @@ async function sha256Hex(text) {
 
 function renderMobileRelayHtml(token) {
   const safeTok = token.replace(/"/g, '');
+  const safeTokUrl = encodeURIComponent(safeTok);
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="DropMate" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0f1014" media="(prefers-color-scheme: dark)" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.json?token=${safeTokUrl}" />
 <title>DropMate 5G 中继</title>
 <style>
-  :root { --bg:#0f1014; --card:rgba(255,255,255,0.08); --border:rgba(255,255,255,0.12); --text:#f5f5f7; --sub:rgba(235,235,245,0.62); --blue:#0a84ff; --purple:#bf5af2; --green:#30d158; }
-  @media (prefers-color-scheme: light) { :root { --bg:#f2f2f7; --card:#fff; --border:rgba(0,0,0,0.08); --text:#1c1c1e; --sub:rgba(60,60,67,0.62); --blue:#007aff; } }
+  :root { --bg:#f2f2f7; --card:#fff; --border:rgba(0,0,0,0.08); --text:#1c1c1e; --sub:rgba(60,60,67,0.62); --blue:#007aff; --purple:#9b30d9; --green:#28cd41; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1014; --card:rgba(255,255,255,0.08); --border:rgba(255,255,255,0.12); --text:#f5f5f7; --sub:rgba(235,235,245,0.62); --blue:#0a84ff; --purple:#bf5af2; --green:#30d158; } }
   * { box-sizing:border-box; margin:0; padding:0; }
   body { font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif; background:var(--bg); color:var(--text); padding:max(20px,env(safe-area-inset-top)) 16px 28px; max-width:520px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
   .head { display:flex; align-items:center; justify-content:space-between; }
+  .brand-row { display:flex; align-items:center; gap:10px; }
+  .brand-logo { width:34px; height:34px; border-radius:8.5px; display:block; box-shadow:0 3px 10px rgba(0,92,230,0.24); }
   .pill { font-size:12px; font-weight:600; padding:5px 11px; border-radius:999px; background:rgba(191,90,242,0.18); color:var(--purple); }
   .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:15px; display:flex; flex-direction:column; gap:10px; }
   .title { font-size:13px; font-weight:600; color:var(--sub); }
@@ -81,7 +93,10 @@ function renderMobileRelayHtml(token) {
 </head>
 <body>
   <div class="head">
-    <div style="font-size:21px;font-weight:700;">DropMate</div>
+    <div class="brand-row">
+      <img class="brand-logo" src="/apple-touch-icon.png" alt="DropMate" />
+      <div style="font-size:21px;font-weight:700;">DropMate</div>
+    </div>
     <span class="pill">● 5G / 跨网中继</span>
   </div>
   <div class="card">
@@ -187,6 +202,50 @@ export default {
 
     if (request.method === 'OPTIONS') {
       return json({ ok: true });
+    }
+
+    if (
+      request.method === 'GET' &&
+      (path === '/apple-touch-icon.png' ||
+        path === '/apple-touch-icon-precomposed.png' ||
+        path === '/favicon.png' ||
+        path === '/favicon.ico')
+    ) {
+      return new Response(getAppleTouchIconBytes(), {
+        headers: {
+          'Content-Type': 'image/png',
+          'Cache-Control': 'public, max-age=86400',
+        },
+      });
+    }
+
+    if (request.method === 'GET' && path === '/manifest.json') {
+      const tok = (url.searchParams.get('token') || '').trim();
+      const startUrl = tok ? `/m?token=${encodeURIComponent(tok)}` : '/m';
+      return new Response(
+        JSON.stringify({
+          name: 'DropMate',
+          short_name: 'DropMate',
+          start_url: startUrl,
+          display: 'standalone',
+          background_color: '#f2f2f7',
+          theme_color: '#007aff',
+          icons: [
+            {
+              src: '/apple-touch-icon.png',
+              sizes: '180x180',
+              type: 'image/png',
+              purpose: 'any maskable',
+            },
+          ],
+        }),
+        {
+          headers: {
+            'Content-Type': 'application/manifest+json; charset=utf-8',
+            'Cache-Control': 'no-cache',
+          },
+        }
+      );
     }
 
     if (path === '/api/ping') {

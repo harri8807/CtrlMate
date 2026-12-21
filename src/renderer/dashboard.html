@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DropMate</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/icon.svg" />
   <link rel="stylesheet" href="./styles/apple.css" />
 </head>
 <body>
@@ -11,12 +12,15 @@
     <!-- Custom Frameless Titlebar -->
     <div class="titlebar">
       <div class="titlebar-brand">
-        <span class="brand-dot" id="brandDot"></span>
+        <span class="brand-icon-wrap">
+          <img class="brand-icon" src="../assets/icon.svg" alt="DropMate" />
+          <span class="brand-dot" id="brandDot"></span>
+        </span>
         <span>DropMate</span>
         <span class="version-pill" id="versionPill">v0.1.0</span>
       </div>
       <div class="window-controls">
-        <button class="win-btn" id="themeBtn" title="切换深色/浅色主题">🌙</button>
+        <button class="win-btn" id="themeBtn" title="切换深色/浅色主题">☀️</button>
         <button class="win-btn" id="minBtn" title="最小化">−</button>
         <button class="win-btn close" id="closeBtn" title="隐藏到系统托盘">✕</button>
       </div>
@@ -256,10 +260,6 @@
             <div class="kv-row">
               <span class="kv-key">当前版本</span>
               <span id="aboutVersion" class="kv-val mono">v0.1.0</span>
-            </div>
-            <div class="kv-row">
-              <span class="kv-key">开源仓库</span>
-              <a id="aboutRepoLink" class="kv-val kv-link" href="https://github.com/harri8807/DropMate" title="https://github.com/harri8807/DropMate">harri8807/DropMate</a>
             </div>
             <div class="kv-row">
               <span class="kv-key">姊妹应用</span>

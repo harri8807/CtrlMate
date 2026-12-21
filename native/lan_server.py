@@ -7,6 +7,7 @@ from urllib.parse import quote, unquote
 
 from aiohttp import web
 
+import mobile_icon_data
 import mobile_web
 
 
@@ -63,6 +64,11 @@ class LanServer:
         self.last_error = None
 
         app = web.Application(client_max_size=150 * 1024 * 1024)  # 150 MB max upload for LAN files/videos/ProRAW
+        app.router.add_get("/apple-touch-icon.png", self._handle_icon)
+        app.router.add_get("/apple-touch-icon-precomposed.png", self._handle_icon)
+        app.router.add_get("/favicon.png", self._handle_icon)
+        app.router.add_get("/favicon.ico", self._handle_icon)
+        app.router.add_get("/manifest.json", self._handle_manifest)
         app.router.add_get("/api/ping", self._handle_ping)
         app.router.add_post("/api/sync", self._handle_sync)
         app.router.add_get("/api/pull", self._handle_pull)
@@ -95,6 +101,36 @@ class LanServer:
                 pass
         self._runner = None
         self._site = None
+
+    async def _handle_icon(self, request: web.Request) -> web.Response:
+        return web.Response(
+            body=mobile_icon_data.APPLE_TOUCH_ICON_PNG,
+            content_type="image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    async def _handle_manifest(self, request: web.Request) -> web.Response:
+        tok = (request.query.get("token") or "").strip()
+        start_url = f"/m?token={quote(tok)}" if tok else "/m"
+        return web.json_response(
+            {
+                "name": "DropMate",
+                "short_name": "DropMate",
+                "start_url": start_url,
+                "display": "standalone",
+                "background_color": "#f2f2f7",
+                "theme_color": "#007aff",
+                "icons": [
+                    {
+                        "src": "/apple-touch-icon.png",
+                        "sizes": "180x180",
+                        "type": "image/png",
+                        "purpose": "any maskable",
+                    }
+                ],
+            },
+            headers={"Cache-Control": "no-cache"},
+        )
 
     async def _handle_ping(self, request: web.Request) -> web.Response:
         st = self._get_state()

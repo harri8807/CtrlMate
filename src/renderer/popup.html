@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DropMate 通知</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/icon.svg" />
   <link rel="stylesheet" href="./styles/apple.css" />
   <style>
     .popup-shell {
@@ -108,7 +109,10 @@
   <div class="app-shell popup-shell" id="popupShell">
     <div class="pop-head">
       <div class="pop-title-group">
-        <span class="brand-dot"></span>
+        <span class="brand-icon-wrap">
+          <img class="brand-icon" src="../assets/icon.svg" alt="DropMate" />
+          <span class="brand-dot"></span>
+        </span>
         <span class="pop-title" id="popTitle">来自 iPhone</span>
         <span class="tag in" id="popBadge">局域网</span>
       </div>

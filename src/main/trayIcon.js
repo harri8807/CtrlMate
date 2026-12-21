@@ -1,5 +1,40 @@
+const fs = require('fs');
+const path = require('path');
 const zlib = require('zlib');
 const { nativeImage } = require('electron');
+
+const ASSETS_DIR = path.resolve(__dirname, '..', 'assets');
+const cachedImages = new Map();
+
+function loadAssetImage(filename, resizeSize = null) {
+  const cacheKey = `${filename}:${resizeSize || 'orig'}`;
+  if (cachedImages.has(cacheKey)) return cachedImages.get(cacheKey);
+  const fullPath = path.join(ASSETS_DIR, filename);
+  if (!fs.existsSync(fullPath)) return null;
+  try {
+    let img = nativeImage.createFromPath(fullPath);
+    if (!img || img.isEmpty()) return null;
+    if (resizeSize) {
+      img = img.resize({ width: resizeSize, height: resizeSize, quality: 'best' });
+    }
+    cachedImages.set(cacheKey, img);
+    return img;
+  } catch {
+    return null;
+  }
+}
+
+function getAppIconPath() {
+  const icoPath = path.join(ASSETS_DIR, 'icon.ico');
+  if (fs.existsSync(icoPath)) return icoPath;
+  const pngPath = path.join(ASSETS_DIR, 'icon.png');
+  if (fs.existsSync(pngPath)) return pngPath;
+  return undefined;
+}
+
+function createAppIcon() {
+  return loadAssetImage('icon.png') || createFallbackTrayIcon(true, false);
+}
 
 function crc32(buf) {
   let c = 0xffffffff;
@@ -37,8 +72,8 @@ function encodeRgbaToPng(rgba, w, h) {
   return Buffer.concat([sig, pngChunk('IHDR', ihdr), pngChunk('IDAT', idat), pngChunk('IEND', Buffer.alloc(0))]);
 }
 
-// Pure-JS crisp 32x32 DropMate system tray icon (AirDrop-inspired concentric arcs + online status dot)
-function createTrayIcon(online = true, relayActive = false) {
+// Fallback pure-JS 32x32 DropMate system tray icon if asset files are unavailable
+function createFallbackTrayIcon(online = true, relayActive = false) {
   const w = 32;
   const h = 32;
   const rgba = Buffer.alloc(w * h * 4, 0);
@@ -75,8 +110,7 @@ function createTrayIcon(online = true, relayActive = false) {
         const dx = x - cx;
         const dy = y - cy;
         const dist = Math.hypot(dx, dy);
-        // Open bottom wedge (AirDrop-like drop silhouette)
-        const angle = Math.atan2(dy, dx); // radians: +pi/2 is straight down
+        const angle = Math.atan2(dy, dx);
         if (angle > 1.02 && angle < 2.12) continue;
         const delta = Math.abs(dist - radius);
         if (delta <= thickness / 2) {
@@ -89,7 +123,6 @@ function createTrayIcon(online = true, relayActive = false) {
     }
   };
 
-  // Rounded Apple-blue badge background
   const bgCol = online ? [10, 132, 255] : [110, 115, 128];
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
@@ -104,14 +137,12 @@ function createTrayIcon(online = true, relayActive = false) {
     }
   }
 
-  // Concentric white signal rings
   drawArcRing(15.5, 16.5, 9.2, 2.2, 255, 255, 255);
   drawArcRing(15.5, 16.5, 5.4, 2.2, 255, 255, 255);
   fillCircle(15.5, 16.5, 2.2, 255, 255, 255, 255);
 
-  // Status dot (green = LAN online, purple/cyan = Relay active)
   if (relayActive) {
-    fillCircle(26.5, 26.5, 4.3, 48, 209, 88, 255);
+    fillCircle(26.5, 26.5, 4.3, 191, 90, 242, 255);
   } else if (online) {
     fillCircle(26.5, 26.5, 3.8, 48, 209, 88, 255);
   }
@@ -119,8 +150,17 @@ function createTrayIcon(online = true, relayActive = false) {
   return nativeImage.createFromBuffer(encodeRgbaToPng(rgba, w, h));
 }
 
-function createDragBadgeIcon() {
-  return createTrayIcon(true, false);
+function createTrayIcon(online = true, relayActive = false) {
+  const filename = relayActive
+    ? 'tray-relay.png'
+    : online
+      ? 'tray-online.png'
+      : 'tray-offline.png';
+  return loadAssetImage(filename, 32) || createFallbackTrayIcon(online, relayActive);
 }
 
-module.exports = { createTrayIcon, createDragBadgeIcon };
+function createDragBadgeIcon() {
+  return loadAssetImage('icon.png', 48) || createTrayIcon(true, false);
+}
+
+module.exports = { getAppIconPath, createAppIcon, createTrayIcon, createDragBadgeIcon };
