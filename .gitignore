@@ -1,0 +1,13 @@
+node_modules/
+dist/
+native/.venv/
+native/build/
+native/dist/
+native/__pycache__/
+**/__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db
+relay/.wrangler/
+relay/node_modules/

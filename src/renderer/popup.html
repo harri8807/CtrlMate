@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DropMate 通知</title>
+  <link rel="stylesheet" href="./styles/apple.css" />
+  <style>
+    .popup-shell {
+      width: 100%;
+      height: 100%;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: popSlide 0.28s var(--spring);
+    }
+    @keyframes popSlide {
+      from { opacity: 0; transform: translateY(14px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .pop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pop-title-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .pop-title {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pop-body-text {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text-primary);
+      background: rgba(0, 0, 0, 0.20);
+      border-radius: 11px;
+      padding: 9px 10px;
+      max-height: 76px;
+      overflow: hidden;
+      word-break: break-word;
+      white-space: pre-wrap;
+      user-select: text;
+    }
+    :root[data-theme="light"] .pop-body-text {
+      background: rgba(0, 0, 0, 0.045);
+    }
+    .pop-img-stage {
+      position: relative;
+      height: 146px;
+      border-radius: 13px;
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      background: rgba(0, 0, 0, 0.26);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+    }
+    .pop-img-stage:active { cursor: grabbing; }
+    .pop-img-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .pop-drag-pill {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.68);
+      color: #fff;
+      backdrop-filter: blur(8px);
+    }
+    .pop-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: auto;
+    }
+    .pop-status {
+      font-size: 11px;
+      color: var(--apple-green);
+      font-weight: 600;
+    }
+    .pop-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell popup-shell" id="popupShell">
+    <div class="pop-head">
+      <div class="pop-title-group">
+        <span class="brand-dot"></span>
+        <span class="pop-title" id="popTitle">来自 iPhone</span>
+        <span class="tag in" id="popBadge">局域网</span>
+      </div>
+      <button class="win-btn close" id="closePopBtn" title="关闭">✕</button>
+    </div>
+
+    <div id="popContent"></div>
+
+    <div class="pop-foot">
+      <span class="pop-status" id="popStatus">✓ 已写入剪贴板 · 直接 Ctrl+V</span>
+      <div class="pop-actions" id="popActions"></div>
+    </div>
+  </div>
+  <script src="./popup.js"></script>
+</body>
+</html>

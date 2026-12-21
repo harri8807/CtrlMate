@@ -1,0 +1,62 @@
+{
+  "name": "dropmate",
+  "version": "0.1.0",
+  "author": {
+    "name": "o_mesut",
+    "url": "https://x.com/o_mesut_"
+  },
+  "license": "MIT",
+  "description": "Apple-style seamless clipboard and photo transfer companion between iPhone and Windows (zero iOS app required, LAN + 5G/Cloudflare Relay dual-mode, HEIC auto-convert, offline OCR).",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build:win": "electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "com.huangsh.dropmate",
+    "productName": "DropMate",
+    "copyright": "Copyright © 2026 o_mesut",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "extraResources": [
+      {
+        "from": "native/dist/bridge.exe",
+        "to": "native/bridge.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "DropMate-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "DropMate-Portable-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.18.0"
+  }
+}

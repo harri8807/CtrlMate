@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DropMate · 配对 iPhone</title>
+  <link rel="stylesheet" href="./styles/apple.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="titlebar">
+      <div class="titlebar-brand">
+        <span class="brand-dot"></span>
+        <span>配对 iPhone（零 App 安装）</span>
+      </div>
+      <div class="window-controls">
+        <button class="win-btn close" id="closeBtn" title="关闭">✕</button>
+      </div>
+    </div>
+
+    <div class="scroll-body">
+      <div class="segmented-control">
+        <button class="seg-btn active" data-tab="qr">1. 扫码即用</button>
+        <button class="seg-btn" data-tab="shortcuts">2. 快捷指令无感</button>
+        <button class="seg-btn" data-tab="troubleshoot">3. 防火墙与排障</button>
+      </div>
+
+      <!-- Tab 1: QR Zero-App Web Companion -->
+      <div class="tab-panel active" id="tab-qr">
+        <div class="card" style="text-align: center; display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 14px; font-weight: 600;">用 iPhone 相机扫码，无需装任何 App</div>
+          <div style="font-size: 11.5px; color: var(--text-secondary);">
+            扫码打开内置苹果风页面：可立即测试连通性、多图原画直传，或一键复制电脑剪贴板。
+          </div>
+
+          <div class="btn-row" style="justify-content: center;">
+            <button class="btn-chip green" id="qrModeLanBtn">局域网高速二维码</button>
+            <button class="btn-chip" id="qrModeRelayBtn" style="background: rgba(191,90,242,0.16); color: var(--apple-purple);">5G / 公司网中继二维码</button>
+          </div>
+
+          <div class="qr-frame" id="qrBox">加载二维码中...</div>
+
+          <div class="mono-box">
+            <span class="mono-text" id="activeUrlText">...</span>
+            <button class="btn-chip" id="copyActiveUrlBtn">复制链接</button>
+          </div>
+
+          <div style="font-size: 11px; color: var(--text-tertiary);">
+            💡 提示：在 iPhone Safari 打开后点击「分享 → 添加到主屏幕」，即可像原生 App 一样一秒启动。
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: iOS Shortcuts Recipes (Dual-mode LAN + 5G Relay) -->
+      <div class="tab-panel" id="tab-shortcuts">
+        <div class="card" style="display: flex; flex-direction: column; gap: 8px;">
+          <div class="card-title">📋 你的专属连接参数（点击一键复制）</div>
+          <div class="mono-box">
+            <span class="mono-text" id="cfgLanSync">LAN 同步接口</span>
+            <button class="btn-chip" data-copy-target="cfgLanSync">复制</button>
+          </div>
+          <div class="mono-box">
+            <span class="mono-text" id="cfgLanImg">LAN 传图接口</span>
+            <button class="btn-chip" data-copy-target="cfgLanImg">复制</button>
+          </div>
+          <div class="mono-box">
+            <span class="mono-text" id="cfgToken">Token</span>
+            <button class="btn-chip" data-copy-target="cfgToken">复制 Token</button>
+          </div>
+          <div class="mono-box" id="cfgRelayRow" style="display: none;">
+            <span class="mono-text" id="cfgRelaySync">Relay 5G 同步接口</span>
+            <button class="btn-chip" data-copy-target="cfgRelaySync">复制 5G 接口</button>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-title"><span class="step-num">1</span>快捷指令 A：「同步剪贴板」（单键双向无感）</div>
+          <div class="step-desc">
+            在 iPhone「快捷指令」新建指令，仅需 <b>3 步动作</b>，再添加到 <b>控制中心 / 操作按钮（Action Button）</b>：<br />
+            ① 添加动作：<span class="code-chip">获取剪贴板</span><br />
+            ② 添加动作：<span class="code-chip">获取 URL 内容</span> → 粘贴上方 <b>LAN 同步接口</b>（或在公司/5G 时填 <b>Relay 同步接口</b>），方法选 <span class="code-chip">POST</span>，请求体选 <span class="code-chip">文件</span> 并填入上一步的「剪贴板」（Header 可留空，URL 已带 Token）<br />
+            ③ 添加动作：<span class="code-chip">如果 [URL 内容] 有任何值</span> → <span class="code-chip">拷贝到剪贴板</span><br />
+            ✨ <b>智能判定</b>：手机刚复制了内容 → 自动发到电脑 Ctrl+V；电脑刚复制了内容 → 自动拉回 iPhone 剪贴板！
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-title"><span class="step-num">2</span>快捷指令 B：「传图到电脑」（相册多选 & 截屏直传）</div>
+          <div class="step-desc">
+            新建指令，点底部 <span class="code-chip">ⓘ</span> 打开「在共享表单中显示」，接收类型勾选「图像」与「媒体」：<br />
+            ① 添加动作：<span class="code-chip">重复每一位 [快捷指令输入]</span><br />
+            ② 循环内添加：<span class="code-chip">获取 URL 内容</span> → 粘贴上方 <b>LAN 传图接口</b>，方法选 <span class="code-chip">POST</span>，请求体选 <span class="code-chip">表单</span> → 添加字段名 <span class="code-chip">file</span>，类型选「文件」，值选 <span class="code-chip">重复项目</span><br />
+            ③ 完成后，以后在 iPhone 截屏或相册多选照片 → 点「分享 → 传图到电脑」，0.5 秒自动转 PNG 写入电脑 Ctrl+V！
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Firewall & iOS Troubleshooting -->
+      <div class="tab-panel" id="tab-troubleshoot">
+        <div class="step-card">
+          <div class="step-title"><span class="step-num">1</span>Windows 防火墙放行局域网端口</div>
+          <div class="step-desc">
+            如果手机扫码一直转圈打不开，90% 是 Windows Defender 防火墙拦截了入站连接。点击下方按钮自动添加放行规则：
+          </div>
+          <button class="btn btn-primary" id="wizFirewallBtn" style="margin-top: 4px;">🛡️ 一键放行 DropMate 局域网端口</button>
+          <div class="mono-box" style="margin-top: 4px;">
+            <span class="mono-text" id="fwCmdText">New-NetFirewallRule ...</span>
+            <button class="btn-chip" id="copyFwBtn">复制命令</button>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-title"><span class="step-num">2</span>iPhone 首次运行快捷指令的「无弹窗」设置</div>
+          <div class="step-desc">
+            • 首次运行快捷指令弹出「允许访问本地网络 / 允许粘贴」时，请选择 <b>始终允许</b>，之后永久静默无弹窗。<br />
+            • 确保 iPhone <span class="code-chip">设置 → 隐私与安全性 → 本地网络 → 快捷指令</span> 已开启。<br />
+            • 如果在<b>公司 Wi-Fi 隔离</b>或<b>手机用 5G</b>，请回到主界面「跨网中继 (5G)」填入 Cloudflare Worker 地址即可穿透隔离！
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="./wizard.js"></script>
+</body>
+</html>

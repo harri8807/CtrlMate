@@ -1,0 +1,13 @@
+name = "dropmate-relay"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[kv_namespaces]]
+binding = "DROPMATE_KV"
+# Run: npx wrangler kv namespace create DROPMATE_KV
+# Then replace the placeholder ID below with your generated namespace ID:
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# Set your secret token securely (recommended):
+#   npx wrangler secret put DROPMATE_TOKEN
+# Use the exact same Token shown in DropMate Windows app.

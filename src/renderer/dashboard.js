@@ -1,0 +1,444 @@
+let appSettings = {};
+let bridgeState = null;
+let historyItems = [];
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function applyTheme(theme) {
+  const isLight = theme === 'light';
+  document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
+  $('themeBtn').textContent = isLight ? '☀️' : '🌙';
+}
+
+function formatTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+function formatBytes(n) {
+  if (!n) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderStatus(st) {
+  if (!st) return;
+  bridgeState = st;
+
+  $('deviceName').textContent = st.deviceName || 'Windows PC';
+  $('versionPill').textContent = `v${st.version || appSettings.appVersion || '0.1.0'}`;
+  $('lanUrlText').textContent = st.lanUrl || '未启动';
+
+  const dot = $('brandDot');
+  const lanBadge = $('lanBadge');
+  if (st.lanRunning) {
+    dot.classList.remove('idle');
+    lanBadge.className = 'status-pill online';
+    lanBadge.textContent = '● 局域网就绪';
+  } else {
+    dot.classList.add('idle');
+    lanBadge.className = 'status-pill warn';
+    lanBadge.textContent = '局域网异常';
+  }
+
+  renderRelayBadges(st.relayStatus || { enabled: st.relayEnabled, connected: false });
+
+  // Populate settings inputs
+  const cfg = st.config || {};
+  $('autoCopyToggle').checked = cfg.autoCopyIncoming !== false;
+  $('autoSyncPcToggle').checked = cfg.autoSyncPcClipboard !== false;
+  $('autoOcrToggle').checked = Boolean(cfg.autoOcrOnImage);
+  $('portInput').value = cfg.port || 38421;
+
+  $('relayEnabledToggle').checked = Boolean(cfg.relayEnabled);
+  if (document.activeElement !== $('relayUrlInput')) {
+    $('relayUrlInput').value = cfg.relayUrl || '';
+  }
+  if (document.activeElement !== $('relayTokenInput')) {
+    $('relayTokenInput').value = cfg.relayToken || cfg.token || '';
+  }
+
+  // NIC list
+  const sel = $('nicSelect');
+  const candidates = st.candidates || [];
+  sel.innerHTML = '';
+  const autoOpt = document.createElement('option');
+  autoOpt.value = '';
+  autoOpt.textContent = `自动选择（当前：${st.lanIp || '未知'}）`;
+  sel.appendChild(autoOpt);
+
+  candidates.forEach((c) => {
+    const opt = document.createElement('option');
+    opt.value = c.ip;
+    opt.textContent = `${c.ip} · ${c.name}${c.isVirtual ? ' [虚拟网卡]' : ''}`;
+    sel.appendChild(opt);
+  });
+  sel.value = cfg.preferredIp || '';
+}
+
+function renderRelayBadges(rs) {
+  const topBadge = $('relayBadge');
+  const detailBadge = $('relayDetailBadge');
+  if (rs && rs.connected) {
+    topBadge.className = 'status-pill relay';
+    topBadge.textContent = '● 5G中继在线';
+    detailBadge.className = 'status-pill online';
+    detailBadge.textContent = '● 已连接';
+  } else if (rs && rs.enabled) {
+    topBadge.className = 'status-pill warn';
+    topBadge.textContent = '5G中继重连中';
+    detailBadge.className = 'status-pill warn';
+    detailBadge.textContent = rs.lastError ? `异常: ${rs.lastError}` : '连接中...';
+  } else {
+    topBadge.className = 'status-pill';
+    topBadge.textContent = '5G中继未开';
+    detailBadge.className = 'status-pill';
+    detailBadge.textContent = '未启用';
+  }
+}
+
+function renderHistory() {
+  const list = $('historyList');
+  if (!historyItems.length) {
+    list.innerHTML = `
+      <div class="empty-state">
+        还没有流转记录。<br />
+        点击上方「配对 iPhone」，用手机扫码即可开始零 App 传图与剪贴板同步！
+      </div>`;
+    return;
+  }
+
+  list.innerHTML = historyItems
+    .map((item) => {
+      const isIn = item.direction === 'phone_to_pc';
+      const dirBadge = isIn
+        ? '<span class="tag in">iPhone → PC</span>'
+        : '<span class="tag out">PC → iPhone</span>';
+      const chBadge =
+        item.channel === 'relay'
+          ? '<span class="tag relay">5G中继</span>'
+          : item.channel === 'lan'
+            ? '<span class="tag">局域网</span>'
+            : '<span class="tag">本机剪贴板</span>';
+
+      if (item.kind === 'image') {
+        const formatBadge =
+          item.originalFormat && item.originalFormat !== 'PNG'
+            ? `<span class="tag heic">${escapeHtml(item.originalFormat)} → PNG</span>`
+            : '<span class="tag">PNG</span>';
+        const batchBadge =
+          item.batchCount && item.batchCount > 1
+            ? `<span class="tag in">${item.batchCount} 张照片</span>`
+            : '';
+
+        const ocrBlock = item.ocrText
+          ? `<div class="ocr-box">${escapeHtml(item.ocrText)}</div>`
+          : '';
+
+        return `
+          <div class="hist-card" data-id="${escapeHtml(item.id)}">
+            <div class="hist-head">
+              <div class="hist-badges">${dirBadge}${chBadge}${formatBadge}${batchBadge}</div>
+              <span class="hist-time">${formatTime(item.ts)}</span>
+            </div>
+            <div class="hist-img-row">
+              <div class="thumb-wrap" draggable="true" data-drag-path="${escapeHtml(item.filePath || '')}" title="按住鼠标直接拖入微信 / PPT / Figma / 文件夹">
+                <img src="${item.thumbDataUrl || ''}" alt="preview" />
+                <div class="drag-hint">按住拖出</div>
+              </div>
+              <div class="hist-img-meta">
+                <div class="hist-filename">${escapeHtml(item.originalName || item.filename || '图片')}</div>
+                <div class="hist-sub">${item.width || 0} × ${item.height || 0} · ${formatBytes(item.sizeBytes)}</div>
+                <div class="hist-actions">
+                  <button class="btn-chip green" data-act="copy" data-id="${escapeHtml(item.id)}">复制图片</button>
+                  <button class="btn-chip" data-act="ocr" data-id="${escapeHtml(item.id)}" data-path="${escapeHtml(item.filePath || '')}">提取文字</button>
+                  <button class="btn-chip" data-act="reveal" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(128,128,136,0.16); color: var(--text-secondary);">目录</button>
+                </div>
+              </div>
+            </div>
+            ${ocrBlock}
+          </div>`;
+      }
+
+      // Text card
+      const otpBtn = item.otpCode
+        ? `<button class="btn-chip green" data-act="copy-raw" data-val="${escapeHtml(item.otpCode)}">🔑 复制验证码 ${escapeHtml(item.otpCode)}</button>`
+        : '';
+      const urlBtn = item.firstUrl
+        ? `<button class="btn-chip" data-act="open-url" data-val="${escapeHtml(item.firstUrl)}">↗ 打开链接</button>`
+        : '';
+
+      return `
+        <div class="hist-card" data-id="${escapeHtml(item.id)}">
+          <div class="hist-head">
+            <div class="hist-badges">${dirBadge}${chBadge}</div>
+            <span class="hist-time">${formatTime(item.ts)}</span>
+          </div>
+          <div class="hist-text">${escapeHtml(item.text || '')}</div>
+          <div class="hist-actions">
+            ${otpBtn}
+            ${urlBtn}
+            <button class="btn-chip" data-act="copy" data-id="${escapeHtml(item.id)}">复制文本</button>
+            <button class="btn-chip" data-act="delete" data-id="${escapeHtml(item.id)}" style="background: transparent; color: var(--text-tertiary);">删除</button>
+          </div>
+        </div>`;
+    })
+    .join('');
+
+  // Bind native OS drag-out on image thumbnails
+  list.querySelectorAll('[data-drag-path]').forEach((el) => {
+    el.addEventListener('dragstart', (e) => {
+      e.preventDefault();
+      const fp = el.getAttribute('data-drag-path');
+      if (fp) window.dropmateAPI.startDrag(fp);
+    });
+  });
+}
+
+// Delegated click handler for history cards
+$('historyList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const act = btn.getAttribute('data-act');
+  const id = btn.getAttribute('data-id');
+
+  try {
+    if (act === 'copy') {
+      await window.dropmateAPI.copyItem(id);
+      showToast('✓ 已写入 Windows 剪贴板，直接 Ctrl+V');
+    } else if (act === 'copy-raw') {
+      await window.dropmateAPI.copyText(btn.getAttribute('data-val') || '');
+      showToast('✓ 已复制验证码');
+    } else if (act === 'open-url') {
+      await window.dropmateAPI.openExternal(btn.getAttribute('data-val') || '');
+    } else if (act === 'reveal') {
+      await window.dropmateAPI.showInFolder(btn.getAttribute('data-path') || '');
+    } else if (act === 'ocr') {
+      const orig = btn.textContent;
+      btn.textContent = '识别中...';
+      btn.disabled = true;
+      const res = await window.dropmateAPI.ocrItem({
+        id,
+        filePath: btn.getAttribute('data-path') || '',
+        copyToClipboard: true,
+      });
+      btn.disabled = false;
+      btn.textContent = orig;
+      if (res && res.ok && res.text) {
+        const target = historyItems.find((x) => x.id === id);
+        if (target) target.ocrText = res.text;
+        renderHistory();
+        showToast(`✓ 已识别 ${res.lineCount || 1} 行文字并自动复制`);
+      } else {
+        showToast(res && res.text === '' ? '图片中未检测到文字' : 'OCR 识别失败');
+      }
+    } else if (act === 'delete') {
+      const res = await window.dropmateAPI.deleteHistoryItem(id);
+      historyItems = (res && res.history) || historyItems.filter((x) => x.id !== id);
+      renderHistory();
+    }
+  } catch (err) {
+    showToast(`操作失败: ${err.message}`);
+  }
+});
+
+// Segmented tab switching
+document.querySelectorAll('.seg-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.getAttribute('data-tab');
+    document.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
+  });
+});
+
+// Drag & Drop PC files into DropMate -> stage for iPhone
+const dropzone = $('pcDropzone');
+['dragenter', 'dragover'].forEach((evt) => {
+  dropzone.addEventListener(evt, (e) => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+});
+['dragleave', 'drop'].forEach((evt) => {
+  dropzone.addEventListener(evt, (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+  });
+});
+dropzone.addEventListener('drop', async (e) => {
+  const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+  if (!files.length) return;
+  let staged = 0;
+  for (const f of files) {
+    if (f.path) {
+      try {
+        await window.dropmateAPI.stagePcFile(f.path);
+        staged++;
+      } catch {}
+    }
+  }
+  if (staged > 0) {
+    showToast(`✓ 已推送 ${staged} 张图片，iPhone 现在可立即拉取`);
+  }
+});
+
+// Window & Hero buttons
+$('themeBtn').onclick = async () => {
+  const next = appSettings.theme === 'light' ? 'dark' : 'light';
+  appSettings = await window.dropmateAPI.saveSettings({ theme: next });
+  applyTheme(appSettings.theme);
+};
+$('minBtn').onclick = () => window.dropmateAPI.minimizeWindow();
+$('closeBtn').onclick = () => window.dropmateAPI.hideWindow();
+$('openWizardBtn').onclick = () => window.dropmateAPI.openWizard();
+$('testToastBtn').onclick = () => window.dropmateAPI.simulateToast('text');
+$('testImgBtn').onclick = () => window.dropmateAPI.simulateToast('image');
+
+$('copyLanBtn').onclick = async () => {
+  if (bridgeState && bridgeState.lanUrl) {
+    await window.dropmateAPI.copyText(bridgeState.lanUrl);
+    showToast('✓ 已复制局域网地址');
+  }
+};
+
+$('clearHistoryBtn').onclick = async () => {
+  await window.dropmateAPI.clearHistory();
+  historyItems = [];
+  renderHistory();
+  showToast('已清空流转历史');
+};
+
+// Relay actions
+$('saveRelayBtn').onclick = async () => {
+  try {
+    const st = await window.dropmateAPI.saveBridgeConfig({
+      relayEnabled: $('relayEnabledToggle').checked,
+      relayUrl: $('relayUrlInput').value.trim(),
+      relayToken: $('relayTokenInput').value.trim(),
+    });
+    renderStatus(st);
+    showToast('✓ 跨网中继配置已保存');
+  } catch (err) {
+    showToast(`保存失败: ${err.message}`);
+  }
+};
+
+$('testRelayBtn').onclick = async () => {
+  const url = $('relayUrlInput').value.trim();
+  const tok = $('relayTokenInput').value.trim();
+  if (!url) {
+    showToast('请先填写 Cloudflare Worker 地址');
+    return;
+  }
+  $('testRelayBtn').disabled = true;
+  $('testRelayBtn').textContent = '检测中...';
+  try {
+    const res = await window.dropmateAPI.testRelay({ relayUrl: url, relayToken: tok });
+    showToast(res && res.ok ? '✓ 中继连接成功（5G/公司网可用）' : '连接失败，请检查地址与密钥');
+  } catch (err) {
+    showToast(`连接失败: ${err.message}`);
+  } finally {
+    $('testRelayBtn').disabled = false;
+    $('testRelayBtn').textContent = '测试连通性';
+  }
+};
+
+// Settings toggles
+$('autoCopyToggle').onchange = (e) => window.dropmateAPI.saveBridgeConfig({ autoCopyIncoming: e.target.checked });
+$('autoSyncPcToggle').onchange = (e) => window.dropmateAPI.saveBridgeConfig({ autoSyncPcClipboard: e.target.checked });
+$('autoOcrToggle').onchange = (e) => window.dropmateAPI.saveBridgeConfig({ autoOcrOnImage: e.target.checked });
+$('showPopupToggle').onchange = (e) => window.dropmateAPI.saveSettings({ showPopupOnReceive: e.target.checked });
+
+$('saveNetBtn').onclick = async () => {
+  try {
+    const port = parseInt($('portInput').value, 10) || 38421;
+    const preferredIp = $('nicSelect').value || '';
+    const st = await window.dropmateAPI.saveBridgeConfig({ port, preferredIp });
+    renderStatus(st);
+    showToast(`✓ 已切换到 ${st.lanUrl}`);
+  } catch (err) {
+    showToast(`切换失败: ${err.message}`);
+  }
+};
+
+$('firewallBtn').onclick = async () => {
+  try {
+    await window.dropmateAPI.addFirewallRule();
+    showToast('已弹出管理员授权，同意后即可放行局域网端口');
+  } catch (err) {
+    showToast(`操作失败: ${err.message}`);
+  }
+};
+
+$('openCacheBtn').onclick = () => {
+  if (bridgeState && bridgeState.cacheDir) {
+    window.dropmateAPI.openCacheFolder(bridgeState.cacheDir);
+  }
+};
+
+$('regenTokenBtn').onclick = async () => {
+  const st = await window.dropmateAPI.regenerateToken({});
+  renderStatus(st);
+  showToast('✓ 已重置安全 Token，请重新扫码配对');
+};
+
+// Live events from main process
+window.dropmateAPI.onSettingsChanged((s) => {
+  appSettings = s;
+  applyTheme(s.theme);
+  $('showPopupToggle').checked = s.showPopupOnReceive !== false;
+});
+
+window.dropmateAPI.onStatusSync((st) => {
+  renderStatus(st);
+  if (Array.isArray(st.history)) {
+    historyItems = st.history;
+    renderHistory();
+  }
+});
+
+window.dropmateAPI.onRelayStatus((rs) => renderRelayBadges(rs));
+
+window.dropmateAPI.onClipboardItem(({ item }) => {
+  if (!item || item.simulated) return;
+  historyItems = [item, ...historyItems.filter((x) => x.id !== item.id)].slice(0, 60);
+  renderHistory();
+});
+
+async function init() {
+  appSettings = await window.dropmateAPI.getSettings();
+  applyTheme(appSettings.theme);
+  $('showPopupToggle').checked = appSettings.showPopupOnReceive !== false;
+
+  try {
+    const st = await window.dropmateAPI.getStatus();
+    renderStatus(st);
+    historyItems = st.history || [];
+    renderHistory();
+  } catch {
+    // Bridge might still be booting; onStatusSync will populate automatically
+  }
+}
+
+init();
