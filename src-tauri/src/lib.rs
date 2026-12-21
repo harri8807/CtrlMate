@@ -740,6 +740,13 @@ pub fn run() {
                 *g = Some(svc.clone());
             }
 
+            // Manage runtime state BEFORE showing any window so early IPC calls
+            // from dashboard/wizard/popup never hit "state not managed".
+            app.manage(Runtime {
+                svc: svc.clone(),
+                lan: lan.clone(),
+            });
+
             // Build system tray
             let init_menu = build_tray_menu(
                 &app_handle,
@@ -848,7 +855,9 @@ pub fn run() {
                 let port = svc_boot.state.lock().unwrap().config.port;
                 let _ = lan_boot.start(svc_boot.clone(), port).await;
                 let full = svc_boot.get_connection_state(true);
+                let enriched = svc_boot.state.lock().unwrap().enriched_settings();
                 refresh_tray(&app_boot, &svc_boot);
+                let _ = app_boot.emit("app:settingsChanged", &enriched);
                 let _ = app_boot.emit("ctrlmate:statusSync", &full);
 
                 // Silent update check 8s after launch
@@ -866,7 +875,6 @@ pub fn run() {
                 }
             });
 
-            app.manage(Runtime { svc, lan });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

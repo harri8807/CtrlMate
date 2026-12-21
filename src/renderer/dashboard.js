@@ -43,12 +43,20 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function applyVersionDisplay(ver, author) {
+  const v = ver || appSettings.appVersion || (bridgeState && bridgeState.version) || '0.2.0';
+  const a = author || appSettings.author || 'o_mesut';
+  $('versionPill').textContent = `v${v}`;
+  $('aboutVersion').textContent = `v${v}`;
+  $('footerVersion').textContent = `CtrlMate · v${v} · Author: ${a} · 快捷键 Ctrl+Alt+D`;
+}
+
 function renderStatus(st) {
   if (!st) return;
   bridgeState = st;
 
   $('deviceName').textContent = st.deviceName || 'Windows PC';
-  $('versionPill').textContent = `v${st.version || appSettings.appVersion || '0.1.0'}`;
+  applyVersionDisplay(st.version || appSettings.appVersion);
   $('lanUrlText').textContent = st.lanUrl || '未启动';
 
   const dot = $('brandDot');
@@ -415,16 +423,14 @@ function applyAboutAndSettings(s) {
   $('launchAtStartupToggle').checked = Boolean(s.launchAtStartup);
   $('autoCheckUpdateToggle').checked = s.autoCheckUpdate !== false;
 
-  const ver = s.appVersion || '0.1.0';
+  const ver = s.appVersion || (bridgeState && bridgeState.version) || '0.2.0';
   const author = s.author || 'o_mesut';
   const authorUrl = s.authorUrl || 'https://x.com/o_mesut_';
 
-  $('versionPill').textContent = `v${ver}`;
-  $('aboutVersion').textContent = `v${ver}`;
+  applyVersionDisplay(ver, author);
   $('aboutAuthor').textContent = author;
   $('aboutAuthor').setAttribute('href', authorUrl);
   $('aboutAuthor').setAttribute('title', authorUrl);
-  $('footerVersion').textContent = `CtrlMate · v${ver} · Author: ${author} · 快捷键 Ctrl+Alt+D`;
 
   if (s.isStoreBuild) {
     if ($('settingAutoUpdateRow')) $('settingAutoUpdateRow').style.display = 'none';
@@ -572,8 +578,20 @@ window.ctrlmateAPI.onClipboardItem(({ item }) => {
 });
 
 async function init() {
-  const s = await window.ctrlmateAPI.getSettings();
-  applyAboutAndSettings(s);
+  try {
+    const s = await window.ctrlmateAPI.getSettings();
+    applyAboutAndSettings(s);
+  } catch {
+    // Runtime state may still be initializing; retry once shortly
+    setTimeout(async () => {
+      try {
+        const s = await window.ctrlmateAPI.getSettings();
+        applyAboutAndSettings(s);
+      } catch {
+        // onSettingsChanged event will still sync when ready
+      }
+    }, 350);
+  }
 
   try {
     const st = await window.ctrlmateAPI.getStatus();
