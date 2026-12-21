@@ -68,6 +68,7 @@ class BridgeService:
         self.loop: Optional[asyncio.AbstractEventLoop] = None
         self.data_dir = image_pipeline.get_app_data_dir()
         self.cache_dir = image_pipeline.get_cache_dir()
+        self.files_dir = image_pipeline.get_files_dir()
         self.config_path = self.data_dir / "bridge_config.json"
         self.history_path = self.data_dir / "history.json"
 
@@ -98,6 +99,7 @@ class BridgeService:
             get_state=self.get_connection_state,
             on_incoming_text=self.handle_incoming_text,
             on_incoming_image=self.handle_incoming_image,
+            on_incoming_file=self.handle_incoming_file,
             on_smart_sync=self.handle_smart_sync,
             get_latest_pc_item=self.get_latest_pc_item,
             get_history=lambda: self.history[:30],
@@ -106,6 +108,7 @@ class BridgeService:
         self.relay = relay_client.RelayClient(
             on_incoming_text=self.handle_incoming_text,
             on_incoming_image=self.handle_incoming_image,
+            on_incoming_file=self.handle_incoming_file,
             on_status_change=lambda st: emit("relay_status", st),
         )
 
@@ -196,6 +199,7 @@ class BridgeService:
             "firewallCommand": net_helper.get_firewall_command(port),
             "heifSupported": image_pipeline.HEIF_SUPPORTED,
             "cacheDir": str(self.cache_dir),
+            "filesDir": str(self.files_dir),
             "config": self.config,
         }
 
@@ -276,6 +280,37 @@ class BridgeService:
             if self.relay.enabled:
                 png_bytes = Path(info["filePath"]).read_bytes()
                 asyncio.create_task(self.relay.push_pc_image(png_bytes, info["filename"], info["sha256"]))
+
+        elif kind == "file":
+            raw = snap.get("rawBytes") or b""
+            if not raw:
+                return
+            try:
+                info = await self.loop.run_in_executor(
+                    None,
+                    image_pipeline.process_generic_file_bytes,
+                    raw,
+                    snap.get("filename") or "file.bin",
+                    self.files_dir,
+                )
+            except Exception:
+                return
+            item = {
+                "id": info["id"],
+                "kind": "file",
+                "direction": "pc_to_phone",
+                "channel": "local",
+                "ts": time.time(),
+                "hash": info["sha256"],
+                **info,
+            }
+            self.latest_pc_item = item
+            self._prepend_history(item)
+            emit("clipboard_item", {"item": item, "showPopup": False})
+            if self.relay.enabled:
+                asyncio.create_task(
+                    self.relay.push_pc_file(raw, info["originalName"], info["mimeType"], info["sha256"])
+                )
 
     async def handle_incoming_text(self, text: str, channel: str = "lan") -> Dict[str, Any]:
         digest = win_clipboard.sha256_text(text)
@@ -394,6 +429,98 @@ class BridgeService:
         emit("clipboard_item", {"item": item, "showPopup": True})
         return item
 
+    async def handle_incoming_file(
+        self,
+        raw_bytes: bytes,
+        filename: str,
+        content_type: str = "",
+        channel: str = "lan",
+        batch_id: Optional[str] = None,
+        index: int = 1,
+        total: int = 1,
+    ) -> Dict[str, Any]:
+        """Auto-route incoming upload: images go through HEIC->PNG pipeline; all other files save cleanly & set CF_HDROP."""
+        if image_pipeline.is_image_file(filename, content_type):
+            try:
+                return await self.handle_incoming_image(raw_bytes, filename, channel, batch_id, index, total)
+            except Exception:
+                # Fallback to generic file if decoding fails (e.g. unsupported RAW or SVG)
+                pass
+
+        info = await self.loop.run_in_executor(
+            None,
+            image_pipeline.process_generic_file_bytes,
+            raw_bytes,
+            filename,
+            self.files_dir,
+        )
+
+        # Multi-file batch aggregation
+        if batch_id and total > 1:
+            buf = self._batch_buffers.setdefault(
+                batch_id,
+                {"files": [], "total": total, "ts": time.time(), "channel": channel},
+            )
+            buf["files"].append(info)
+            is_complete = len(buf["files"]) >= total
+            all_paths = [f["filePath"] for f in buf["files"]]
+            copied = False
+            if self.config.get("autoCopyIncoming", True):
+                copied = bool(self.clipboard.set_files(all_paths).get("ok"))
+
+            item = {
+                "id": buf["files"][0]["id"],
+                "kind": "file",
+                "direction": "phone_to_pc",
+                "channel": channel,
+                "copiedToClipboard": copied,
+                "ts": time.time(),
+                "hash": info["sha256"],
+                "batchId": batch_id,
+                "batchCount": len(buf["files"]),
+                "batchTotal": total,
+                "batchFiles": [
+                    {
+                        "id": f["id"],
+                        "filePath": f["filePath"],
+                        "filename": f["filename"],
+                        "originalName": f["originalName"],
+                        "ext": f["ext"],
+                        "sizeBytes": f["sizeBytes"],
+                    }
+                    for f in buf["files"]
+                ],
+                **info,
+            }
+            if is_complete:
+                self._batch_buffers.pop(batch_id, None)
+            self.latest_pc_item = item
+            self._prepend_history(item)
+            emit("clipboard_item", {"item": item, "showPopup": is_complete or index == 1})
+            return item
+
+        copied = False
+        if self.config.get("autoCopyIncoming", True):
+            res = self.clipboard.set_files([info["filePath"]])
+            copied = bool(res.get("ok"))
+
+        item = {
+            "id": info["id"],
+            "kind": "file",
+            "direction": "phone_to_pc",
+            "channel": channel,
+            "copiedToClipboard": copied,
+            "ts": time.time(),
+            "hash": info["sha256"],
+            "batchCount": 1,
+            "batchTotal": 1,
+            **info,
+        }
+        self.latest_pc_item = item
+        self._prepend_history(item)
+        emit("clipboard_item", {"item": item, "showPopup": True})
+        return item
+
     async def handle_smart_sync(self, phone_text: str, mode: str = "auto", channel: str = "lan") -> Dict[str, Any]:
         """
         Single-button smart bidirectional clipboard sync:
@@ -427,16 +554,16 @@ class BridgeService:
             }
 
         # Smart AUTO decision
-        # If PC just staged/copied a brand-new image (not yet pulled by phone), prioritize pulling the PC image!
-        if pc_item and pc_item.get("kind") == "image" and pc_hash and pc_hash != self.last_synced_hash:
+        # If PC just staged/copied a brand-new image or file (not yet pulled by phone), prioritize pulling it!
+        if pc_item and pc_item.get("kind") in ("image", "file") and pc_hash and pc_hash != self.last_synced_hash:
             self.last_synced_hash = pc_hash
             return {
                 "ok": True,
                 "action": "pulled",
-                "kind": "image",
+                "kind": pc_item.get("kind"),
                 "filePath": pc_item.get("filePath"),
-                "filename": pc_item.get("filename"),
-                "message": "已拉取电脑图片到 iPhone 剪贴板",
+                "filename": pc_item.get("originalName") or pc_item.get("filename"),
+                "message": "已拉取电脑图片/文件到 iPhone",
                 "item": pc_item,
             }
 
@@ -462,15 +589,15 @@ class BridgeService:
                 "item": pc_item,
             }
 
-        if pc_item and pc_item.get("kind") == "image" and pc_item.get("filePath"):
+        if pc_item and pc_item.get("kind") in ("image", "file") and pc_item.get("filePath"):
             self.last_synced_hash = pc_hash
             return {
                 "ok": True,
                 "action": "pulled",
-                "kind": "image",
+                "kind": pc_item.get("kind"),
                 "filePath": pc_item.get("filePath"),
-                "filename": pc_item.get("filename"),
-                "message": "已拉取电脑图片到 iPhone 剪贴板",
+                "filename": pc_item.get("originalName") or pc_item.get("filename"),
+                "message": "已拉取电脑图片/文件到 iPhone",
                 "item": pc_item,
             }
 
@@ -558,6 +685,12 @@ class BridgeService:
                     return
                 if target.get("kind") == "text":
                     res = self.clipboard.set_text(target.get("text", ""))
+                elif target.get("kind") == "file":
+                    batch_files = target.get("batchFiles") or []
+                    if len(batch_files) > 1:
+                        res = self.clipboard.set_files([f["filePath"] for f in batch_files])
+                    else:
+                        res = self.clipboard.set_files([target.get("filePath", "")])
                 else:
                     batch_files = target.get("batchFiles") or []
                     if len(batch_files) > 1:
@@ -590,22 +723,56 @@ class BridgeService:
                 reply(req_id, bool(res.get("ok")), res, res.get("error"))
 
             elif action == "stage_pc_file":
-                # Drag-and-drop a local Windows image into DropMate to share to iPhone
+                # Drag-and-drop or pick ANY local Windows image/file to send to iPhone
                 fp = Path(str(params.get("filePath") or ""))
-                if not fp.exists():
+                if not fp.exists() or not fp.is_file():
                     reply(req_id, False, error="File not found")
                     return
+                if fp.stat().st_size > 150 * 1024 * 1024:
+                    reply(req_id, False, error="单个文件暂不支持超过 150 MB")
+                    return
                 raw = fp.read_bytes()
+                if image_pipeline.is_image_file(fp.name):
+                    try:
+                        info = await self.loop.run_in_executor(
+                            None,
+                            image_pipeline.process_image_bytes,
+                            raw,
+                            fp.name,
+                            self.cache_dir,
+                        )
+                        item = {
+                            "id": info["id"],
+                            "kind": "image",
+                            "direction": "pc_to_phone",
+                            "channel": "local",
+                            "ts": time.time(),
+                            "hash": info["sha256"],
+                            **info,
+                        }
+                        self.latest_pc_item = item
+                        if self.last_synced_hash == item["hash"]:
+                            self.last_synced_hash = ""
+                        self._prepend_history(item)
+                        if self.relay.enabled:
+                            png_bytes = Path(info["filePath"]).read_bytes()
+                            asyncio.create_task(self.relay.push_pc_image(png_bytes, info["filename"], info["sha256"]))
+                        emit("clipboard_item", {"item": item, "showPopup": False})
+                        reply(req_id, True, {"item": item})
+                        return
+                    except Exception:
+                        pass
+
                 info = await self.loop.run_in_executor(
                     None,
-                    image_pipeline.process_image_bytes,
+                    image_pipeline.process_generic_file_bytes,
                     raw,
                     fp.name,
-                    self.cache_dir,
+                    self.files_dir,
                 )
                 item = {
                     "id": info["id"],
-                    "kind": "image",
+                    "kind": "file",
                     "direction": "pc_to_phone",
                     "channel": "local",
                     "ts": time.time(),
@@ -613,13 +780,13 @@ class BridgeService:
                     **info,
                 }
                 self.latest_pc_item = item
-                # Ensure next iPhone smart sync immediately pulls this newly staged PC image
                 if self.last_synced_hash == item["hash"]:
                     self.last_synced_hash = ""
                 self._prepend_history(item)
                 if self.relay.enabled:
-                    png_bytes = Path(info["filePath"]).read_bytes()
-                    asyncio.create_task(self.relay.push_pc_image(png_bytes, info["filename"], info["sha256"]))
+                    asyncio.create_task(
+                        self.relay.push_pc_file(raw, info["originalName"], info["mimeType"], info["sha256"])
+                    )
                 emit("clipboard_item", {"item": item, "showPopup": False})
                 reply(req_id, True, {"item": item})
 

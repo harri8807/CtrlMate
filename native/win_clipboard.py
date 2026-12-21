@@ -132,20 +132,32 @@ class ClipboardController:
                             "ts": time.time(),
                         }
 
-                # 2. Single copied image file in Explorer / WeChat (CF_HDROP)
+                # 2. Single copied image or regular file in Explorer / WeChat (CF_HDROP)
                 if win32clipboard.IsClipboardFormatAvailable(win32con.CF_HDROP):
                     files = win32clipboard.GetClipboardData(win32con.CF_HDROP)
                     if isinstance(files, tuple) and len(files) == 1:
                         fp = Path(files[0])
-                        if fp.is_file() and fp.suffix.lower() in IMAGE_EXTS and fp.stat().st_size <= 25 * 1024 * 1024:
-                            raw = fp.read_bytes()
-                            return {
-                                "kind": "image",
-                                "rawBytes": raw,
-                                "filename": fp.name,
-                                "hash": hashlib.sha256(raw).hexdigest(),
-                                "ts": time.time(),
-                            }
+                        if fp.is_file():
+                            size = fp.stat().st_size
+                            if fp.suffix.lower() in IMAGE_EXTS and size <= 25 * 1024 * 1024:
+                                raw = fp.read_bytes()
+                                return {
+                                    "kind": "image",
+                                    "rawBytes": raw,
+                                    "filename": fp.name,
+                                    "hash": hashlib.sha256(raw).hexdigest(),
+                                    "ts": time.time(),
+                                }
+                            if 0 < size <= 25 * 1024 * 1024:
+                                raw = fp.read_bytes()
+                                return {
+                                    "kind": "file",
+                                    "filePath": str(fp),
+                                    "rawBytes": raw,
+                                    "filename": fp.name,
+                                    "hash": hashlib.sha256(raw).hexdigest(),
+                                    "ts": time.time(),
+                                }
 
                 # 3. Unicode text
                 if win32clipboard.IsClipboardFormatAvailable(win32con.CF_UNICODETEXT):

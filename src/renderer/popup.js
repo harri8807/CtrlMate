@@ -83,6 +83,49 @@ function renderPopup(item) {
     return;
   }
 
+  if (item.kind === 'file') {
+    const extLabel = escapeHtml((item.ext || 'FILE').slice(0, 6));
+    const countLabel = item.batchCount > 1 ? ` · 共 ${item.batchCount} 个` : '';
+    const sizeText = item.sizeBytes
+      ? item.sizeBytes < 1024 * 1024
+        ? `${(item.sizeBytes / 1024).toFixed(1)} KB`
+        : `${(item.sizeBytes / (1024 * 1024)).toFixed(2)} MB`
+      : '';
+    $('popTitle').textContent = `收到 iPhone 文件 (${extLabel}${countLabel})`;
+    $('popStatus').textContent = item.copiedToClipboard !== false
+      ? '✓ 已写入剪贴板 · 可直接 Ctrl+V'
+      : '✓ 已保存到本地文件目录';
+
+    content.innerHTML = `
+      <div class="pop-body-text" id="popFileDrag" draggable="true" title="按住直接拖入微信 / 飞书 / 桌面 / 浏览器" style="display:flex;align-items:center;gap:12px;cursor:grab;padding:12px;">
+        <div style="width:44px;height:44px;border-radius:11px;background:rgba(10,132,255,0.18);color:var(--apple-blue);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0;">${extLabel}</div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.originalName || item.filename || '文件')}</div>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:3px;">${sizeText} · 🖐 按住可直接拖出文件</div>
+        </div>
+      </div>`;
+
+    const dragEl = $('popFileDrag');
+    if (dragEl && item.filePath) {
+      dragEl.addEventListener('dragstart', (e) => {
+        e.preventDefault();
+        window.dropmateAPI.startDrag(item.filePath);
+      });
+    }
+
+    actions.innerHTML = `
+      <button class="btn-chip" id="popOpenFileBtn">打开文件</button>
+      <button class="btn-chip" id="popFolderBtn" style="background: rgba(128,128,136,0.18); color: var(--text-primary);">打开目录</button>
+    `;
+    $('popOpenFileBtn').onclick = () => {
+      if (item.filePath) window.dropmateAPI.openFile(item.filePath);
+    };
+    $('popFolderBtn').onclick = () => {
+      if (item.filePath) window.dropmateAPI.showInFolder(item.filePath);
+    };
+    return;
+  }
+
   // Text arrival
   $('popTitle').textContent = '收到 iPhone 剪贴板';
   $('popStatus').textContent = item.copiedToClipboard !== false

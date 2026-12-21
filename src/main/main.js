@@ -393,12 +393,20 @@ function setupIPC() {
       shell.openPath(dirPath);
     }
   });
+  ipcMain.handle('app:openFile', (_e, filePath) => {
+    if (filePath && fs.existsSync(filePath)) {
+      return shell.openPath(filePath);
+    }
+    return null;
+  });
   ipcMain.handle('app:pickImageFiles', async () => {
     const res = await dialog.showOpenDialog(dashboardWin || undefined, {
-      title: '选择要发送到 iPhone 的图片',
+      title: '选择要发送到 iPhone 的图片或文件',
       properties: ['openFile', 'multiSelections'],
       filters: [
+        { name: '所有文件', extensions: ['*'] },
         { name: '图片文件', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'heic', 'heif', 'gif'] },
+        { name: '文档与压缩包', extensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'rar', '7z', 'txt', 'md'] },
       ],
     });
     if (res.canceled) return [];

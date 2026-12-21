@@ -85,12 +85,12 @@
         </div>
 
         <div class="step-card">
-          <div class="step-title"><span class="step-num">2</span>快捷指令 B：「传图到电脑」（相册多选 & 截屏直传）</div>
+          <div class="step-title"><span class="step-num">2</span>快捷指令 B：「传图 / 传文件到电脑」（系统分享菜单）</div>
           <div class="step-desc">
-            新建指令，点底部 <span class="code-chip">ⓘ</span> 打开「在共享表单中显示」，接收类型勾选「图像」与「媒体」：<br />
+            新建指令，点底部 <span class="code-chip">ⓘ</span> 打开「在共享表单中显示」，接收类型勾选「图像、媒体、文件」：<br />
             ① 添加动作：<span class="code-chip">重复每一位 [快捷指令输入]</span><br />
-            ② 循环内添加：<span class="code-chip">获取 URL 内容</span> → 粘贴上方 <b>LAN 传图接口</b>，方法选 <span class="code-chip">POST</span>，请求体选 <span class="code-chip">表单</span> → 添加字段名 <span class="code-chip">file</span>，类型选「文件」，值选 <span class="code-chip">重复项目</span><br />
-            ③ 完成后，以后在 iPhone 截屏或相册多选照片 → 点「分享 → 传图到电脑」，0.5 秒自动转 PNG 写入电脑 Ctrl+V！
+            ② 循环内添加：<span class="code-chip">获取 URL 内容</span> → 粘贴上方 <b>LAN 传图/传文件接口</b>，方法选 <span class="code-chip">POST</span>，请求体选 <span class="code-chip">表单</span> → 添加字段名 <span class="code-chip">file</span>，类型选「文件」，值选 <span class="code-chip">重复项目</span><br />
+            ③ 完成后，在 iPhone 截屏、相册多选或「文件」App 里选 PDF/ZIP/视频 → 点「分享 → 传到电脑」，自动写入 Windows `Ctrl+V`！
           </div>
         </div>
       </div>

@@ -85,9 +85,12 @@ function renderMobileRelayHtml(token) {
     <span class="pill">● 5G / 跨网中继</span>
   </div>
   <div class="card">
-    <div class="title">📸 5G 传图到电脑（10 分钟阅后即焚）</div>
-    <label class="btn drop-btn">选择照片 / 拍照直传<input type="file" id="photo" accept="image/*" multiple /></label>
-    <div style="font-size:12px;color:var(--sub);" id="hint">电脑端 2 秒内自动接收并写入 Ctrl+V。</div>
+    <div class="title">📸 5G 传图 / 📎 传文件到电脑（10 分钟阅后即焚）</div>
+    <div class="btn-row">
+      <label class="btn drop-btn">📸 传照片<input type="file" id="photo" accept="image/*" multiple /></label>
+      <label class="btn drop-btn" style="border-color:var(--green);background:rgba(48,209,88,0.12);color:var(--green);">📎 传任意文件<input type="file" id="anyFile" multiple /></label>
+    </div>
+    <div style="font-size:12px;color:var(--sub);" id="hint">支持图片与 ≤18MB 任意文件；电脑端 2 秒内自动接收并写入 Ctrl+V。</div>
   </div>
   <div class="card">
     <div class="title">✍️ 发文字到电脑剪贴板</div>
@@ -123,6 +126,12 @@ async function pull(silent){
     latestItem = item;
     if(!item){ box.textContent="暂无最近 10 分钟内的电脑内容"; btn.textContent="复制到 iPhone"; return; }
     if(item.kind==="text"){ box.textContent=item.text||""; btn.textContent="复制文字到 iPhone"; if(isLive) toast("✨ 收到电脑新文本"); }
+    else if(item.kind==="file"){
+      const fn = (item.filename||"DropMate_File").replace(/</g,"&lt;");
+      box.innerHTML='<div style="font-weight:600;">📎 '+fn+'</div><div style="font-size:12px;color:var(--sub);margin-top:4px;">电脑发来的文件，点击下方按钮下载或保存</div>';
+      btn.textContent="下载 / 保存文件";
+      if(isLive) toast("✨ 收到电脑新文件！");
+    }
     else { box.innerHTML='<div>电脑图片（点下方保存/分享，或长按存储）：</div><img class="pc-img" src="/api/pull?raw=image&token='+encodeURIComponent(TOKEN)+'&t='+(item.ts||Date.now())+'" />'; btn.textContent="保存 / 分享图片"; if(isLive) toast("✨ 收到电脑新图片！"); }
   } catch(e) { if(!silent) toast("拉取失败"); }
 }
@@ -132,33 +141,34 @@ document.getElementById("sendBtn").onclick = async () => {
   const r = await fetch("/api/push/text?token="+encodeURIComponent(TOKEN), { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text}) });
   if((await r.json()).ok){ document.getElementById("txt").value=""; toast("✓ 已发出，电脑 2 秒内自动接收"); }
 };
-document.getElementById("photo").onchange = async (e) => {
-  const files = Array.from(e.target.files||[]);
+async function uploadList(files, label){
   const bid = "r5g_"+Date.now();
   let ok = 0;
   for(let i=0;i<files.length;i++){
     document.getElementById("hint").textContent = "上传中 "+(i+1)+"/"+files.length+"...";
     const fd = new FormData();
-    fd.append("file", files[i], files[i].name||"photo.heic");
+    fd.append("file", files[i], files[i].name||"upload.bin");
     fd.append("batch_id", bid); fd.append("index", String(i+1)); fd.append("total", String(files.length));
-    const r = await fetch("/api/push/image?token="+encodeURIComponent(TOKEN), { method:"POST", body:fd });
+    const r = await fetch("/api/push/file?token="+encodeURIComponent(TOKEN), { method:"POST", body:fd });
     if((await r.json()).ok) ok++;
   }
-  document.getElementById("hint").textContent = "✓ 已上传 "+ok+"/"+files.length+" 张";
-  toast("✓ 已发送 "+ok+" 张图片到电脑");
-  e.target.value="";
-};
+  document.getElementById("hint").textContent = "✓ 已上传 "+ok+"/"+files.length+" 个"+label;
+  toast("✓ 已发送 "+ok+" 个"+label+"到电脑");
+}
+document.getElementById("photo").onchange = async (e) => { await uploadList(Array.from(e.target.files||[]), "图片"); e.target.value=""; };
+document.getElementById("anyFile").onchange = async (e) => { await uploadList(Array.from(e.target.files||[]), "文件"); e.target.value=""; };
 document.getElementById("refBtn").onclick = () => { lastKey=""; pull(false); toast("已刷新"); };
 document.getElementById("copyBtn").onclick = async () => {
   if(!latestItem) return toast("电脑端暂无内容");
-  if(latestItem.kind==="image"){
+  if(latestItem.kind==="image" || latestItem.kind==="file"){
+    const dlUrl = "/api/pull?raw="+(latestItem.kind==="file"?"file":"image")+"&token="+encodeURIComponent(TOKEN);
     try {
-      const resp = await fetch("/api/pull?raw=image&token="+encodeURIComponent(TOKEN));
+      const resp = await fetch(dlUrl);
       const blob = await resp.blob();
-      const file = new File([blob], latestItem.filename||"DropMate.png", { type: blob.type||"image/png" });
-      if(navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title:"DropMate 图片" }); return; }
-      const a = document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=latestItem.filename||"DropMate.png"; a.click();
-    } catch(e){ if(!e || e.name!=="AbortError") toast("请长按上方图片存储到照片"); }
+      const file = new File([blob], latestItem.filename||(latestItem.kind==="file"?"DropMate_File":"DropMate.png"), { type: latestItem.mimeType||blob.type||"application/octet-stream" });
+      if(navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title: file.name }); return; }
+      window.location.href = dlUrl;
+    } catch(e){ if(!e || e.name!=="AbortError") window.location.href = dlUrl; }
     return;
   }
   try { await navigator.clipboard.writeText(latestItem.text||""); toast("✓ 已复制到 iPhone"); } catch { toast("请长按文字手动拷贝"); }
@@ -217,15 +227,20 @@ export default {
       return json({ ok: true });
     }
 
-    // 2. PC pushes latest Windows image clipboard to Relay
-    if (path === '/api/pc/image' && request.method === 'POST') {
+    // 2. PC pushes latest Windows image or generic file to Relay
+    if ((path === '/api/pc/image' || path === '/api/pc/file') && request.method === 'POST') {
+      const isGenericFile = path === '/api/pc/file';
       const buf = await request.arrayBuffer();
-      const filename = request.headers.get('X-Filename') || 'pc_clipboard.png';
+      let filename = request.headers.get('X-Filename') || (isGenericFile ? 'file.bin' : 'pc_clipboard.png');
+      try {
+        filename = decodeURIComponent(filename);
+      } catch {}
+      const mimeType = request.headers.get('Content-Type') || (isGenericFile ? 'application/octet-stream' : 'image/png');
       const hash = request.headers.get('X-Content-Hash') || String(Date.now());
-      await kv.put('pc:image', buf, { expirationTtl: TTL_SEC });
+      await kv.put('pc:blob', buf, { expirationTtl: TTL_SEC });
       await kv.put(
         'pc:latest',
-        JSON.stringify({ kind: 'image', filename, hash, ts: Date.now() / 1000 }),
+        JSON.stringify({ kind: isGenericFile ? 'file' : 'image', filename, mimeType, hash, ts: Date.now() / 1000 }),
         { expirationTtl: TTL_SEC }
       );
       return json({ ok: true });
@@ -263,16 +278,20 @@ export default {
       return json({ ok: true });
     }
 
-    // 5. iPhone pulls latest PC clipboard
+    // 5. iPhone pulls latest PC clipboard / image / file
     if (path === '/api/pull' && request.method === 'GET') {
       const rawMode = (url.searchParams.get('raw') || '').toLowerCase();
-      if (rawMode === 'image') {
-        const buf = await kv.get('pc:image', 'arrayBuffer');
-        if (!buf) return new Response(null, { status: 204 });
-        return new Response(buf, { headers: { 'Content-Type': 'image/png' } });
-      }
       const latestRaw = await kv.get('pc:latest');
       const item = latestRaw ? JSON.parse(latestRaw) : null;
+      if (rawMode === 'image' || rawMode === 'file') {
+        const buf = await kv.get('pc:blob', 'arrayBuffer');
+        if (!buf) return new Response(null, { status: 204 });
+        const headers = { 'Content-Type': (item && item.mimeType) || (rawMode === 'image' ? 'image/png' : 'application/octet-stream') };
+        if (rawMode === 'file' && item && item.filename) {
+          headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(item.filename)}`;
+        }
+        return new Response(buf, { headers });
+      }
       if (rawMode === '1' || rawMode === 'text') {
         return new Response(item && item.kind === 'text' ? item.text : '', {
           headers: { 'Content-Type': 'text/plain; charset=utf-8' },
@@ -321,14 +340,20 @@ export default {
       const pcHash = pcItem ? pcItem.hash || '' : '';
       const rawOut = url.searchParams.get('raw') === '1';
 
-      // Prioritize pulling a brand-new PC image to iPhone
-      if (pcItem && pcItem.kind === 'image' && pcHash && pcHash !== lastHash) {
+      // Prioritize pulling a brand-new PC image or file to iPhone
+      if (pcItem && (pcItem.kind === 'image' || pcItem.kind === 'file') && pcHash && pcHash !== lastHash) {
         await kv.put('sync:last_hash', pcHash, { expirationTtl: TTL_SEC });
         if (rawOut) {
-          const buf = await kv.get('pc:image', 'arrayBuffer');
-          if (buf) return new Response(buf, { headers: { 'Content-Type': 'image/png' } });
+          const buf = await kv.get('pc:blob', 'arrayBuffer');
+          if (buf) {
+            const headers = { 'Content-Type': pcItem.mimeType || 'application/octet-stream' };
+            if (pcItem.kind === 'file' && pcItem.filename) {
+              headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(pcItem.filename)}`;
+            }
+            return new Response(buf, { headers });
+          }
         }
-        return json({ ok: true, action: 'pulled', kind: 'image', item: pcItem });
+        return json({ ok: true, action: 'pulled', kind: pcItem.kind, item: pcItem });
       }
 
       if (clean && phoneHash !== lastHash && phoneHash !== pcHash) {
@@ -351,13 +376,13 @@ export default {
           : json({ ok: true, action: 'pulled', text: pcItem.text });
       }
 
-      if (pcItem && pcItem.kind === 'image') {
+      if (pcItem && (pcItem.kind === 'image' || pcItem.kind === 'file')) {
         await kv.put('sync:last_hash', pcHash, { expirationTtl: TTL_SEC });
         if (rawOut) {
-          const buf = await kv.get('pc:image', 'arrayBuffer');
-          if (buf) return new Response(buf, { headers: { 'Content-Type': 'image/png' } });
+          const buf = await kv.get('pc:blob', 'arrayBuffer');
+          if (buf) return new Response(buf, { headers: { 'Content-Type': pcItem.mimeType || 'application/octet-stream' } });
         }
-        return json({ ok: true, action: 'pulled', kind: 'image', item: pcItem });
+        return json({ ok: true, action: 'pulled', kind: pcItem.kind, item: pcItem });
       }
 
       return rawOut
@@ -365,10 +390,11 @@ export default {
         : json({ ok: true, action: 'noop', text: '' });
     }
 
-    // 8. iPhone pushes photo (multipart or raw binary) -> PC inbox
-    if (path === '/api/push/image' && request.method === 'POST') {
+    // 8. iPhone pushes photo or generic file (multipart or raw binary) -> PC inbox
+    if ((path === '/api/push/image' || path === '/api/push/file') && request.method === 'POST') {
       const ctype = (request.headers.get('Content-Type') || '').toLowerCase();
-      let filename = request.headers.get('X-Filename') || 'iphone_5g.heic';
+      let filename = request.headers.get('X-Filename') || (path === '/api/push/image' ? 'iphone_5g.heic' : 'iphone_5g.bin');
+      let mimeType = request.headers.get('Content-Type') || 'application/octet-stream';
       let batchId = request.headers.get('X-Batch-Id') || null;
       let index = Number(request.headers.get('X-Batch-Index') || 1);
       let total = Number(request.headers.get('X-Batch-Total') || 1);
@@ -381,6 +407,7 @@ export default {
           return json({ ok: false, error: 'Missing file field' }, 400);
         }
         if (file.name) filename = file.name;
+        if (file.type) mimeType = file.type;
         rawBuf = await file.arrayBuffer();
         if (form.get('batch_id')) batchId = String(form.get('batch_id'));
         if (form.get('index')) index = Number(form.get('index'));
@@ -390,17 +417,18 @@ export default {
       }
 
       if (!rawBuf || rawBuf.byteLength === 0) {
-        return json({ ok: false, error: 'Empty image' }, 400);
+        return json({ ok: false, error: 'Empty upload' }, 400);
       }
 
+      const isImg = mimeType.startsWith('image/') || /\.(png|jpe?g|webp|bmp|heic|heif|gif)$/i.test(filename);
       const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
       await kv.put(`inbox:blob:${id}`, rawBuf, { expirationTtl: TTL_SEC });
       await kv.put(
         `inbox:meta:${id}`,
-        JSON.stringify({ id, kind: 'image', filename, batchId, index, total, ts: Date.now() / 1000 }),
+        JSON.stringify({ id, kind: isImg ? 'image' : 'file', filename, mimeType, batchId, index, total, ts: Date.now() / 1000 }),
         { expirationTtl: TTL_SEC }
       );
-      return json({ ok: true, id, channel: 'relay' });
+      return json({ ok: true, id, kind: isImg ? 'image' : 'file', channel: 'relay' });
     }
 
     return json({ ok: false, error: 'Not found' }, 404);

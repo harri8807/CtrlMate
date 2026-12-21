@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import io
+import mimetypes
 import os
 import re
 import time
@@ -9,6 +10,8 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from PIL import Image, ImageOps
+
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".heic", ".heif", ".gif", ".tif", ".tiff"}
 
 try:
     import pillow_heif
@@ -30,6 +33,21 @@ def get_cache_dir() -> Path:
     d = get_app_data_dir() / "cache"
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def get_files_dir() -> Path:
+    d = get_app_data_dir() / "files"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def is_image_file(filename: str = "", content_type: str = "") -> bool:
+    ext = Path(filename or "").suffix.lower()
+    if ext in IMAGE_EXTENSIONS:
+        return True
+    if (content_type or "").lower().startswith("image/"):
+        return True
+    return False
 
 
 def _safe_stem(name: str) -> str:
@@ -101,6 +119,46 @@ def process_image_bytes(
         "thumbDataUrl": f"data:image/jpeg;base64,{thumb_b64}",
         "sha256": digest,
         "heifSupported": HEIF_SUPPORTED,
+    }
+
+
+def process_generic_file_bytes(
+    raw_bytes: bytes,
+    filename: str = "file.bin",
+    files_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Save any non-image file (PDF, DOCX, ZIP, MP4, etc.) cleanly while preserving its name & extension."""
+    target_dir = files_dir or get_files_dir()
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    orig_name = Path(filename or "file.bin").name
+    ext = Path(orig_name).suffix[:16]
+    # Keep safe extension characters only
+    ext = re.sub(r"[^a-zA-Z0-9.]", "", ext)
+    stem = _safe_stem(orig_name)
+    item_id = uuid.uuid4().hex[:12]
+
+    # Prefer original clean filename; append short suffix only on collision
+    out_name = f"{stem}{ext}" if ext else stem
+    out_path = target_dir / out_name
+    if out_path.exists():
+        out_name = f"{stem}_{item_id[:6]}{ext}"
+        out_path = target_dir / out_name
+
+    out_path.write_bytes(raw_bytes)
+    mime_type = mimetypes.guess_type(orig_name)[0] or "application/octet-stream"
+    ext_label = ext.lstrip(".").upper() or "FILE"
+    digest = hashlib.sha256(raw_bytes).hexdigest()
+
+    return {
+        "id": item_id,
+        "filePath": str(out_path),
+        "filename": out_name,
+        "originalName": orig_name,
+        "ext": ext_label,
+        "mimeType": mime_type,
+        "sizeBytes": len(raw_bytes),
+        "sha256": digest,
     }
 
 

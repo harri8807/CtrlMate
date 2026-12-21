@@ -39,7 +39,7 @@ function renderPairInfo(info) {
 
   const tok = encodeURIComponent(info.token || '');
   $('cfgLanSync').textContent = `${info.lanUrl}/api/sync?raw=1&token=${tok}`;
-  $('cfgLanImg').textContent = `${info.lanUrl}/api/push/image?token=${tok}`;
+  $('cfgLanImg').textContent = `${info.lanUrl}/api/push/file?token=${tok}`;
   $('cfgToken').textContent = info.token || '';
   $('fwCmdText').textContent = info.firewallCommand || '';
 

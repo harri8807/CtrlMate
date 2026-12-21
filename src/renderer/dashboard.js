@@ -182,6 +182,39 @@ function renderHistory() {
           </div>`;
       }
 
+      if (item.kind === 'file') {
+        const extLabel = escapeHtml((item.ext || 'FILE').slice(0, 5));
+        const batchBadge =
+          item.batchCount && item.batchCount > 1
+            ? `<span class="tag in">${item.batchCount} 个文件</span>`
+            : `<span class="tag heic">${extLabel}</span>`;
+
+        return `
+          <div class="hist-card" data-id="${escapeHtml(item.id)}">
+            <div class="hist-head">
+              <div class="hist-badges">${dirBadge}${chBadge}${batchBadge}</div>
+              <span class="hist-time">${formatTime(item.ts)}</span>
+            </div>
+            <div class="hist-img-row">
+              <div class="thumb-wrap" draggable="true" data-drag-path="${escapeHtml(item.filePath || '')}" title="按住鼠标直接拖入微信 / 飞书 / 桌面 / 文件夹" style="display:flex;align-items:center;justify-content:center;background:rgba(10,132,255,0.14);color:var(--apple-blue);font-weight:700;font-size:15px;">
+                <span>${extLabel}</span>
+                <div class="drag-hint">按住拖出</div>
+              </div>
+              <div class="hist-img-meta">
+                <div class="hist-filename">${escapeHtml(item.originalName || item.filename || '文件')}</div>
+                <div class="hist-sub">${formatBytes(item.sizeBytes)} · ${escapeHtml(item.mimeType || '通用文件')}</div>
+                <div class="hist-actions">
+                  <button class="btn-chip green" data-act="copy" data-id="${escapeHtml(item.id)}">复制文件</button>
+                  <button class="btn-chip" data-act="push-phone" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(191,90,242,0.18); color: var(--apple-purple);">发给手机</button>
+                  <button class="btn-chip" data-act="open-file" data-path="${escapeHtml(item.filePath || '')}">打开</button>
+                  <button class="btn-chip" data-act="reveal" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(128,128,136,0.16); color: var(--text-secondary);">目录</button>
+                  <button class="btn-chip" data-act="delete" data-id="${escapeHtml(item.id)}" style="background: transparent; color: var(--text-tertiary);">删除</button>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
       // Text card
       const otpBtn = item.otpCode
         ? `<button class="btn-chip green" data-act="copy-raw" data-val="${escapeHtml(item.otpCode)}">🔑 复制验证码 ${escapeHtml(item.otpCode)}</button>`
@@ -233,6 +266,8 @@ $('historyList').addEventListener('click', async (e) => {
       showToast('✓ 已复制验证码');
     } else if (act === 'open-url') {
       await window.dropmateAPI.openExternal(btn.getAttribute('data-val') || '');
+    } else if (act === 'open-file') {
+      await window.dropmateAPI.openFile(btn.getAttribute('data-path') || '');
     } else if (act === 'reveal') {
       await window.dropmateAPI.showInFolder(btn.getAttribute('data-path') || '');
     } else if (act === 'push-phone') {
@@ -293,9 +328,9 @@ async function stageFilesToPhone(filePaths) {
     }
   }
   if (staged > 0) {
-    showToast(`✓ 已发送 ${staged} 张图片！手机扫码页会自动刷新，或点快捷指令直接粘贴`);
+    showToast(`✓ 已发送 ${staged} 项到手机！扫码页会自动弹出，或点快捷指令拉取`);
   } else {
-    showToast(`发送失败：${lastErr || '不支持的图片格式或路径无效'}`);
+    showToast(`发送失败：${lastErr || '文件无法读取或超过 150 MB 限制'}`);
   }
 }
 

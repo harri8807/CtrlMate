@@ -148,6 +148,35 @@ async def run_tests():
                 synced_png = await r.read()
                 assert synced_png.startswith(b"\x89PNG")
 
+            # Generic file upload (iPhone -> PC PDF via /api/push/file)
+            svc.files_dir = Path(tmp) / "files"
+            svc.files_dir.mkdir(parents=True, exist_ok=True)
+            pdf_bytes = b"%PDF-1.4 DropMate test document content"
+            form_pdf = aiohttp.FormData()
+            form_pdf.add_field("file", pdf_bytes, filename="项目方案.pdf", content_type="application/pdf")
+            async with sess.post(f"{base}/api/push/file?token=test_secret_token_abc", data=form_pdf) as r:
+                assert r.status == 200
+                d = await r.json()
+                assert d["ok"] is True
+                assert d["item"]["kind"] == "file"
+                assert d["item"]["ext"] == "PDF"
+                assert d["item"]["filename"] == "项目方案.pdf"
+                pdf_id = d["item"]["id"]
+
+            # Download back via /api/file/{id}?download=1 (PC -> iPhone file download)
+            async with sess.get(f"{base}/api/file/{pdf_id}?download=1&token=test_secret_token_abc") as r:
+                assert r.status == 200
+                assert "attachment" in (r.headers.get("Content-Disposition") or "")
+                got_pdf = await r.read()
+                assert got_pdf == pdf_bytes
+
+            # PC -> iPhone file via /api/sync?raw=1
+            svc.last_synced_hash = ""
+            async with sess.post(f"{base}/api/sync?raw=1&token=test_secret_token_abc", data=b"old") as r:
+                assert r.status == 200
+                assert "attachment" in (r.headers.get("Content-Disposition") or "")
+                assert (await r.read()) == pdf_bytes
+
         await svc.lan.stop()
     print("      OK: all LAN HTTP endpoints verified!")
 

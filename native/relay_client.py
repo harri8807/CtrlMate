@@ -16,10 +16,12 @@ class RelayClient:
         self,
         on_incoming_text: Callable[[str, str], Coroutine[Any, Any, Dict[str, Any]]],
         on_incoming_image: Callable[[bytes, str, str, Optional[str], int, int], Coroutine[Any, Any, Dict[str, Any]]],
+        on_incoming_file: Callable[[bytes, str, str, str, Optional[str], int, int], Coroutine[Any, Any, Dict[str, Any]]],
         on_status_change: Callable[[Dict[str, Any]], None],
     ):
         self._on_incoming_text = on_incoming_text
         self._on_incoming_image = on_incoming_image
+        self._on_incoming_file = on_incoming_file
         self._on_status_change = on_status_change
 
         self.enabled: bool = False
@@ -143,6 +145,26 @@ class RelayClient:
         except Exception:
             return False
 
+    async def push_pc_file(self, raw_bytes: bytes, filename: str, mime_type: str, digest: str) -> bool:
+        if not self.enabled or not raw_bytes or len(raw_bytes) > 18 * 1024 * 1024:
+            return False
+        try:
+            from urllib.parse import quote
+
+            sess = await self._ensure_session()
+            headers = self._headers()
+            headers["Content-Type"] = mime_type or "application/octet-stream"
+            headers["X-Filename"] = quote(filename or "file.bin")
+            headers["X-Content-Hash"] = digest
+            async with sess.post(
+                f"{self.relay_url}/api/pc/file",
+                headers=headers,
+                data=raw_bytes,
+            ) as resp:
+                return resp.status == 200
+        except Exception:
+            return False
+
     async def _poll_loop(self):
         backoff = self.poll_interval
         while self.enabled:
@@ -199,8 +221,8 @@ class RelayClient:
             text = str(entry.get("text") or "")
             if text:
                 await self._on_incoming_text(text, "relay")
-        elif kind == "image":
-            # Fetch binary image blob from relay
+        elif kind in ("image", "file"):
+            # Fetch binary blob from relay (auto-routes images vs generic files)
             try:
                 async with sess.get(
                     f"{self.relay_url}/api/pc/inbox/{eid}/blob",
@@ -209,9 +231,10 @@ class RelayClient:
                     if resp.status == 200:
                         raw = await resp.read()
                         if raw:
-                            await self._on_incoming_image(
+                            await self._on_incoming_file(
                                 raw,
-                                str(entry.get("filename") or "iphone_5g.heic"),
+                                str(entry.get("filename") or ("iphone_5g.heic" if kind == "image" else "iphone_5g.bin")),
+                                str(entry.get("mimeType") or ""),
                                 "relay",
                                 entry.get("batchId"),
                                 int(entry.get("index") or 1),

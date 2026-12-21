@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('dropmateAPI', {
   getSettings: () => ipcRenderer.invoke('app:getSettings'),
   saveSettings: (patch) => ipcRenderer.invoke('app:saveSettings', patch),
   openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
+  openFile: (filePath) => ipcRenderer.invoke('app:openFile', filePath),
   showInFolder: (filePath) => ipcRenderer.invoke('app:showInFolder', filePath),
   openCacheFolder: (dirPath) => ipcRenderer.invoke('app:openCacheFolder', dirPath),
   openWizard: () => ipcRenderer.invoke('app:openWizard'),

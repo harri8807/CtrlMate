@@ -121,12 +121,18 @@ def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: st
   </div>
 
   <div class="card">
-    <div class="card-title">📸 传图到电脑（自动转 PNG 并写入 Ctrl+V）</div>
-    <label class="btn drop-btn">
-      选择照片 / 拍照直传（支持多选 HEIC）
-      <input type="file" id="photoInput" accept="image/*" multiple />
-    </label>
-    <div class="meta" id="uploadHint">传完后电脑右下角自动弹窗，直接按 Ctrl+V 即可粘贴。</div>
+    <div class="card-title">📸 传图 / 📎 传任意文件到电脑（自动进 Ctrl+V）</div>
+    <div class="btn-row">
+      <label class="btn drop-btn">
+        📸 传照片 / 拍照
+        <input type="file" id="photoInput" accept="image/*" multiple />
+      </label>
+      <label class="btn drop-btn" style="border-color: var(--green); background: rgba(48,209,88,0.12); color: var(--green);">
+        📎 传任意文件
+        <input type="file" id="fileInput" multiple />
+      </label>
+    </div>
+    <div class="meta" id="uploadHint">支持 HEIC 原图、PDF、Word、ZIP、视频等；传完后电脑自动弹窗并写入 Ctrl+V。</div>
   </div>
 
   <div class="card">
@@ -168,12 +174,23 @@ function showToast(msg) {{
   setTimeout(() => el.classList.remove("show"), 2400);
 }}
 
+function formatBytes(n) {{
+  if (!n) return "";
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  return (n / (1024 * 1024)).toFixed(2) + " MB";
+}}
+
+function escapeHtml(s) {{
+  return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}}
+
 function renderPcItem(item, isLivePush) {{
   const box = document.getElementById("pcClipBox");
   const actionBtn = document.getElementById("copyPcBtn");
   latestPcItem = item || null;
   if (!item) {{
-    box.textContent = "电脑剪贴板暂无内容（在电脑拖入图片或按 Ctrl+C 会自动显示在这里）";
+    box.textContent = "电脑剪贴板暂无内容（在电脑拖入图片/文件或按 Ctrl+C 会自动显示在这里）";
     actionBtn.textContent = "复制到 iPhone";
     return;
   }}
@@ -188,6 +205,20 @@ function renderPcItem(item, isLivePush) {{
       '<img class="pc-img" src="' + imgUrl + '" alt="PC Image" />';
     actionBtn.textContent = "保存 / 分享图片";
     if (isLivePush) showToast("✨ 收到电脑新图片！");
+  }} else if (item.kind === "file") {{
+    const fname = escapeHtml(item.originalName || item.filename || "未命名文件");
+    const ext = escapeHtml(item.ext || "FILE");
+    const sz = formatBytes(item.sizeBytes);
+    box.innerHTML =
+      '<div style="display:flex;align-items:center;gap:12px;">' +
+        '<div style="width:48px;height:48px;border-radius:12px;background:rgba(10,132,255,0.18);color:var(--blue);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0;">' + ext + '</div>' +
+        '<div style="min-width:0;flex:1;">' +
+          '<div style="font-weight:600;font-size:14px;word-break:break-all;">' + fname + '</div>' +
+          '<div style="font-size:12px;color:var(--sub);margin-top:3px;">电脑文件 · ' + sz + '</div>' +
+        '</div>' +
+      '</div>';
+    actionBtn.textContent = "下载 / 保存文件";
+    if (isLivePush) showToast("✨ 收到电脑新文件！");
   }}
 }}
 
@@ -273,6 +304,27 @@ document.getElementById("copyPcBtn").onclick = async () => {{
     }}
     return;
   }}
+  if (latestPcItem.kind === "file") {{
+    const dlUrl = "/api/file/" + encodeURIComponent(latestPcItem.id) + "?download=1&token=" + encodeURIComponent(TOKEN);
+    const fname = latestPcItem.originalName || latestPcItem.filename || "DropMate_File";
+    try {{
+      // For smaller files (<25MB), try native iOS Share Sheet ("存储到文件" / 发微信); otherwise direct Safari download
+      if ((latestPcItem.sizeBytes || 0) <= 25 * 1024 * 1024 && navigator.canShare) {{
+        const resp = await fetch(dlUrl);
+        const blob = await resp.blob();
+        const file = new File([blob], fname, {{ type: latestPcItem.mimeType || blob.type || "application/octet-stream" }});
+        if (navigator.canShare({{ files: [file] }})) {{
+          await navigator.share({{ files: [file], title: fname }});
+          return;
+        }}
+      }}
+    }} catch (err) {{
+      if (err && err.name === "AbortError") return;
+    }}
+    window.location.href = dlUrl;
+    showToast("✓ 已开始下载文件");
+    return;
+  }}
   const txt = latestPcItem.text || "";
   if (!txt) {{ showToast("暂无文本可复制"); return; }}
   try {{
@@ -283,21 +335,20 @@ document.getElementById("copyPcBtn").onclick = async () => {{
   }}
 }};
 
-document.getElementById("photoInput").onchange = async (e) => {{
-  const files = Array.from(e.target.files || []);
+async function uploadBatchFiles(files, label) {{
   if (!files.length) return;
   const hint = document.getElementById("uploadHint");
   const batchId = "web_" + Date.now();
   let okCount = 0;
   for (let i = 0; i < files.length; i++) {{
-    hint.textContent = `正在发送第 ${{i + 1}} / ${{files.length}} 张...`;
+    hint.textContent = `正在发送第 ${{i + 1}} / ${{files.length}} 个${{label}}...`;
     const fd = new FormData();
-    fd.append("file", files[i], files[i].name || `photo_${{i + 1}}.jpg`);
+    fd.append("file", files[i], files[i].name || `upload_${{i + 1}}`);
     fd.append("batch_id", batchId);
     fd.append("index", String(i + 1));
     fd.append("total", String(files.length));
     try {{
-      const res = await fetch("/api/push/image?token=" + encodeURIComponent(TOKEN), {{
+      const res = await fetch("/api/push/file?token=" + encodeURIComponent(TOKEN), {{
         method: "POST",
         headers: {{ "X-DropMate-Token": TOKEN }},
         body: fd
@@ -306,8 +357,17 @@ document.getElementById("photoInput").onchange = async (e) => {{
       if (data.ok) okCount++;
     }} catch {{}}
   }}
-  hint.textContent = `✓ 已发送 ${{okCount}} / ${{files.length}} 张到电脑剪贴板`;
-  showToast(`✓ 已发送 ${{okCount}} 张图片到电脑`);
+  hint.textContent = `✓ 已发送 ${{okCount}} / ${{files.length}} 个${{label}}到电脑剪贴板`;
+  showToast(`✓ 已发送 ${{okCount}} 个${{label}}到电脑`);
+}}
+
+document.getElementById("photoInput").onchange = async (e) => {{
+  await uploadBatchFiles(Array.from(e.target.files || []), "图片");
+  e.target.value = "";
+}};
+
+document.getElementById("fileInput").onchange = async (e) => {{
+  await uploadBatchFiles(Array.from(e.target.files || []), "文件");
   e.target.value = "";
 }};
 

@@ -1,7 +1,9 @@
 import asyncio
+import mimetypes
 import time
 from pathlib import Path
 from typing import Any, Callable, Coroutine, Dict, Optional
+from urllib.parse import quote, unquote
 
 from aiohttp import web
 
@@ -16,6 +18,7 @@ class LanServer:
         get_state: Callable[[], Dict[str, Any]],
         on_incoming_text: Callable[[str, str], Coroutine[Any, Any, Dict[str, Any]]],
         on_incoming_image: Callable[[bytes, str, str, Optional[str], int, int], Coroutine[Any, Any, Dict[str, Any]]],
+        on_incoming_file: Callable[[bytes, str, str, str, Optional[str], int, int], Coroutine[Any, Any, Dict[str, Any]]],
         on_smart_sync: Callable[[str, str, str], Coroutine[Any, Any, Dict[str, Any]]],
         get_latest_pc_item: Callable[[], Optional[Dict[str, Any]]],
         get_history: Callable[[], Any],
@@ -24,6 +27,7 @@ class LanServer:
         self._get_state = get_state
         self._on_incoming_text = on_incoming_text
         self._on_incoming_image = on_incoming_image
+        self._on_incoming_file = on_incoming_file
         self._on_smart_sync = on_smart_sync
         self._get_latest_pc_item = get_latest_pc_item
         self._get_history = get_history
@@ -58,12 +62,13 @@ class LanServer:
         self.port = int(port)
         self.last_error = None
 
-        app = web.Application(client_max_size=40 * 1024 * 1024)  # 40 MB max upload for high-res iPhone ProRAW/HEIC
+        app = web.Application(client_max_size=150 * 1024 * 1024)  # 150 MB max upload for LAN files/videos/ProRAW
         app.router.add_get("/api/ping", self._handle_ping)
         app.router.add_post("/api/sync", self._handle_sync)
         app.router.add_get("/api/pull", self._handle_pull)
         app.router.add_post("/api/push/text", self._handle_push_text)
-        app.router.add_post("/api/push/image", self._handle_push_image)
+        app.router.add_post("/api/push/image", self._handle_push_file_or_image)
+        app.router.add_post("/api/push/file", self._handle_push_file_or_image)
         app.router.add_get("/api/history", self._handle_history)
         app.router.add_get("/api/file/{item_id}", self._handle_file)
         app.router.add_get("/m", self._handle_mobile_page)
@@ -159,11 +164,15 @@ class LanServer:
                 return web.Response(text=item.get("text", ""), content_type="text/plain", charset="utf-8")
             return web.Response(text=item.get("ocrText") or "", content_type="text/plain", charset="utf-8")
 
-        if raw_mode == "image":
-            if item and item.get("kind") == "image" and item.get("filePath"):
+        if raw_mode in ("image", "file"):
+            if item and item.get("kind") in ("image", "file") and item.get("filePath"):
                 p = Path(item["filePath"])
                 if p.exists():
-                    return web.FileResponse(p)
+                    headers = {}
+                    fname = item.get("originalName") or item.get("filename") or p.name
+                    if item.get("kind") == "file":
+                        headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(fname)}"
+                    return web.FileResponse(p, headers=headers)
             return web.Response(status=204)
 
         return web.json_response({"ok": True, "item": item})
@@ -173,7 +182,7 @@ class LanServer:
         Single-button Smart Bidirectional Clipboard Sync for iOS Shortcuts:
         Accepts JSON {text, mode} or raw text body.
         Returns JSON {ok, action: 'pushed'|'pulled'|'noop', kind, text, ...}
-        or plain text if ?raw=1 is set.
+        or plain text / binary image / binary file if ?raw=1 is set.
         """
         if not self._check_auth(request):
             return self._unauthorized()
@@ -197,21 +206,27 @@ class LanServer:
         result = await self._on_smart_sync(text, mode, "lan")
         if (request.query.get("raw") or "") == "1":
             if result.get("action") == "pulled":
-                if result.get("kind") == "image" and result.get("filePath"):
+                if result.get("kind") in ("image", "file") and result.get("filePath"):
                     p = Path(result["filePath"])
                     if p.exists():
-                        return web.FileResponse(p)
+                        headers = {}
+                        fname = result.get("filename") or p.name
+                        if result.get("kind") == "file":
+                            headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(fname)}"
+                        return web.FileResponse(p, headers=headers)
                 if result.get("text"):
                     return web.Response(text=result["text"], content_type="text/plain", charset="utf-8")
             return web.Response(text="", content_type="text/plain", charset="utf-8")
         return web.json_response(result)
 
-    async def _handle_push_image(self, request: web.Request) -> web.Response:
+    async def _handle_push_file_or_image(self, request: web.Request) -> web.Response:
+        """Unified upload endpoint: automatically handles both Photos (HEIC->PNG) and any generic Files (PDF/ZIP/DOCX/MP4)."""
         if not self._check_auth(request):
             return self._unauthorized()
 
         raw_bytes: bytes = b""
-        filename = request.headers.get("X-Filename") or request.query.get("filename") or "iphone_photo.heic"
+        filename = request.headers.get("X-Filename") or request.query.get("filename") or ""
+        part_ctype = request.headers.get("Content-Type") or ""
         batch_id = request.headers.get("X-Batch-Id") or request.query.get("batch_id") or None
         index = int(request.headers.get("X-Batch-Index") or request.query.get("index") or 1)
         total = int(request.headers.get("X-Batch-Total") or request.query.get("total") or 1)
@@ -227,9 +242,11 @@ class LanServer:
                 if name in ("file", "photo", "image") or part.filename:
                     if part.filename:
                         filename = part.filename
+                    if part.headers.get("Content-Type"):
+                        part_ctype = part.headers.get("Content-Type")
                     chunks = []
                     while True:
-                        chunk = await part.read_chunk(size=128 * 1024)
+                        chunk = await part.read_chunk(size=256 * 1024)
                         if not chunk:
                             break
                         chunks.append(chunk)
@@ -250,13 +267,19 @@ class LanServer:
             raw_bytes = await request.read()
 
         if not raw_bytes:
-            return web.json_response({"ok": False, "error": "Empty image payload"}, status=400)
+            return web.json_response({"ok": False, "error": "Empty upload payload"}, status=400)
+
+        if not filename:
+            ext = mimetypes.guess_extension((part_ctype or "").split(";")[0].strip()) or ""
+            filename = f"iphone_file{ext}" if ext else "iphone_file.bin"
+        else:
+            filename = unquote(filename)
 
         try:
-            item = await self._on_incoming_image(raw_bytes, filename, "lan", batch_id, index, total)
+            item = await self._on_incoming_file(raw_bytes, filename, part_ctype, "lan", batch_id, index, total)
             return web.json_response({"ok": True, "channel": "lan", "item": item})
         except Exception as exc:
-            return web.json_response({"ok": False, "error": f"Image decode failed: {exc}"}, status=400)
+            return web.json_response({"ok": False, "error": f"Upload failed: {exc}"}, status=400)
 
     async def _handle_history(self, request: web.Request) -> web.Response:
         if not self._check_auth(request):
@@ -270,4 +293,7 @@ class LanServer:
         p = self._get_file_by_id(item_id)
         if not p or not p.exists():
             return web.Response(status=404, text="File not found")
-        return web.FileResponse(p)
+        headers = {}
+        if request.query.get("download") == "1":
+            headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(p.name)}"
+        return web.FileResponse(p, headers=headers)
