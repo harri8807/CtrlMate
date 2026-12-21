@@ -1,5 +1,5 @@
 {
-  "name": "dropmate",
+  "name": "ctrlmate",
   "version": "0.1.0",
   "author": {
     "name": "o_mesut",
@@ -9,7 +9,7 @@
   "description": "Apple-style seamless clipboard and photo transfer companion between iPhone and Windows (zero iOS app required, LAN + 5G/Cloudflare Relay dual-mode, HEIC auto-convert, offline OCR).",
   "repository": {
     "type": "git",
-    "url": "https://github.com/harri8807/DropMate.git"
+    "url": "https://github.com/harri8807/CtrlMate.git"
   },
   "main": "src/main/main.js",
   "scripts": {
@@ -18,8 +18,8 @@
     "build:win": "electron-builder --win --publish never"
   },
   "build": {
-    "appId": "com.huangsh.dropmate",
-    "productName": "DropMate",
+    "appId": "com.huangsh.ctrlmate",
+    "productName": "CtrlMate",
     "copyright": "Copyright © 2026 o_mesut",
     "directories": {
       "output": "dist",
@@ -57,10 +57,10 @@
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
-      "artifactName": "DropMate-Setup-${version}.exe"
+      "artifactName": "CtrlMate-Setup-${version}.exe"
     },
     "portable": {
-      "artifactName": "DropMate-Portable-${version}.exe"
+      "artifactName": "CtrlMate-Portable-${version}.exe"
     }
   },
   "devDependencies": {

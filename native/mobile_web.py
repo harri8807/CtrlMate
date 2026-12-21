@@ -19,14 +19,14 @@ def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: st
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-title" content="DropMate" />
+<meta name="apple-mobile-web-app-title" content="CtrlMate" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#0f1014" media="(prefers-color-scheme: dark)" />
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png" />
 <link rel="manifest" href="/manifest.json?token={safe_token_url}" />
-<title>DropMate · {safe_device}</title>
+<title>CtrlMate · {safe_device}</title>
 <style>
   :root {{
     --bg: #f2f2f7;
@@ -129,9 +129,9 @@ def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: st
 <body>
   <div class="header">
     <div class="brand-row">
-      <img class="brand-logo" src="/apple-touch-icon.png" alt="DropMate" />
+      <img class="brand-logo" src="/apple-touch-icon.png" alt="CtrlMate" />
       <div>
-        <div class="brand">DropMate</div>
+        <div class="brand">CtrlMate</div>
         <div class="meta">{safe_device}</div>
       </div>
     </div>
@@ -268,7 +268,7 @@ async function sendText(val) {{
   try {{
     const res = await fetch("/api/push/text?token=" + encodeURIComponent(TOKEN), {{
       method: "POST",
-      headers: {{ "Content-Type": "application/json", "X-DropMate-Token": TOKEN }},
+      headers: {{ "Content-Type": "application/json", "X-CtrlMate-Token": TOKEN }},
       body: JSON.stringify({{ text }})
     }});
     const data = await res.json();
@@ -306,14 +306,14 @@ document.getElementById("copyPcBtn").onclick = async () => {{
     try {{
       const resp = await fetch(imgUrl);
       const blob = await resp.blob();
-      const file = new File([blob], latestPcItem.filename || "DropMate.png", {{ type: blob.type || "image/png" }});
+      const file = new File([blob], latestPcItem.filename || "CtrlMate.png", {{ type: blob.type || "image/png" }});
       if (navigator.canShare && navigator.canShare({{ files: [file] }})) {{
-        await navigator.share({{ files: [file], title: "DropMate 图片" }});
+        await navigator.share({{ files: [file], title: "CtrlMate 图片" }});
         return;
       }}
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = latestPcItem.filename || "DropMate.png";
+      a.download = latestPcItem.filename || "CtrlMate.png";
       a.click();
       showToast("✓ 已开始下载图片");
     }} catch (err) {{
@@ -324,7 +324,7 @@ document.getElementById("copyPcBtn").onclick = async () => {{
   }}
   if (latestPcItem.kind === "file") {{
     const dlUrl = "/api/file/" + encodeURIComponent(latestPcItem.id) + "?download=1&token=" + encodeURIComponent(TOKEN);
-    const fname = latestPcItem.originalName || latestPcItem.filename || "DropMate_File";
+    const fname = latestPcItem.originalName || latestPcItem.filename || "CtrlMate_File";
     try {{
       // For smaller files (<25MB), try native iOS Share Sheet ("存储到文件" / 发微信); otherwise direct Safari download
       if ((latestPcItem.sizeBytes || 0) <= 25 * 1024 * 1024 && navigator.canShare) {{
@@ -368,7 +368,7 @@ async function uploadBatchFiles(files, label) {{
     try {{
       const res = await fetch("/api/push/file?token=" + encodeURIComponent(TOKEN), {{
         method: "POST",
-        headers: {{ "X-DropMate-Token": TOKEN }},
+        headers: {{ "X-CtrlMate-Token": TOKEN }},
         body: fd
       }});
       const data = await res.json();

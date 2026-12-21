@@ -1,4 +1,4 @@
-name: Release DropMate
+name: Release CtrlMate
 
 on:
   push:
@@ -93,11 +93,21 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npm run build:win
 
+      - name: Remove previous release for this tag if overwriting
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $tag = $env:GITHUB_REF_NAME
+          gh release delete $tag --yes 2>$null | Out-Null
+          exit 0
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "DropMate ${{ github.ref_name }}"
+          name: "CtrlMate ${{ github.ref_name }}"
           body_path: release-notes.md
           files: |
-            dist/DropMate-Setup-*.exe
-            dist/DropMate-Portable-*.exe
+            dist/CtrlMate-Setup-*.exe
+            dist/CtrlMate-Portable-*.exe

@@ -219,7 +219,7 @@ class ClipboardWatcher:
         if self._running:
             return
         self._running = True
-        self._thread = threading.Thread(target=self._run_loop, name="DropMateClipboardWatcher", daemon=True)
+        self._thread = threading.Thread(target=self._run_loop, name="CtrlMateClipboardWatcher", daemon=True)
         self._thread.start()
 
     def stop(self):
@@ -275,7 +275,7 @@ class ClipboardWatcher:
             return win32gui.DefWindowProc(hwnd, msg, wparam, lparam)
 
         wc = win32gui.WNDCLASS()
-        wc.lpszClassName = f"DropMateClipListener_{os.getpid()}"
+        wc.lpszClassName = f"CtrlMateClipListener_{os.getpid()}"
         wc.lpfnWndProc = wnd_proc
         try:
             class_atom = win32gui.RegisterClass(wc)
@@ -284,7 +284,7 @@ class ClipboardWatcher:
 
         hwnd = win32gui.CreateWindow(
             class_atom,
-            "DropMateClipboardListener",
+            "CtrlMateClipboardListener",
             0,
             0,
             0,

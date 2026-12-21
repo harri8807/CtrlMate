@@ -1,4 +1,4 @@
-# DropMate Cloudflare Workers 私有中继（免费部署指南）
+# CtrlMate Cloudflare Workers 私有中继（免费部署指南）
 
 当你在 **公司 Wi-Fi 隔离（AP Isolation）** 或 **手机用 5G、电脑插网线** 无法直连局域网时，部署这个约 200 行的零依赖 Cloudflare Worker 即可实现完全私有的跨网无缝同步。
 
@@ -15,15 +15,15 @@
 
 2. 创建 KV 命名空间并填入 `wrangler.toml`：
    ```powershell
-   npx wrangler kv namespace create DROPMATE_KV
+   npx wrangler kv namespace create CTRLMATE_KV
    ```
    把终端输出里的 `id = "..."` 替换到 [wrangler.toml](./wrangler.toml) 的 `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`。
 
 3. 设置通信密钥并部署：
    ```powershell
-   npx wrangler secret put DROPMATE_TOKEN
-   # 粘贴 DropMate 电脑端「跨网中继」中显示的 Token
+   npx wrangler secret put CTRLMATE_TOKEN
+   # 粘贴 CtrlMate 电脑端「跨网中继」中显示的 Token
    npx wrangler deploy
    ```
 
-部署完成后会得到类似 `https://dropmate-relay.xxx.workers.dev` 的地址，填回 DropMate 电脑端「跨网中继 (5G)」并点击「测试连通性」即可！
+部署完成后会得到类似 `https://ctrlmate-relay.xxx.workers.dev` 的地址，填回 CtrlMate 电脑端「跨网中继 (5G)」并点击「测试连通性」即可！

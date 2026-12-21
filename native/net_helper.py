@@ -216,19 +216,19 @@ def make_qr_svg(content: str) -> str:
 
 def get_firewall_command(port: int) -> str:
     return (
-        f'New-NetFirewallRule -DisplayName "DropMate LAN ({port})" '
+        f'New-NetFirewallRule -DisplayName "CtrlMate LAN ({port})" '
         f'-Direction Inbound -Protocol TCP -LocalPort {int(port)} '
         f'-Action Allow -Profile Private,Domain'
     )
 
 
 def add_firewall_rule_elevated(port: int) -> Dict[str, Any]:
-    """Prompt UAC to add inbound TCP firewall rule for DropMate LAN port."""
+    """Prompt UAC to add inbound TCP firewall rule for CtrlMate LAN port."""
     cmd = get_firewall_command(port)
     try:
         # Remove old rule with same name first, then add cleanly
         full = (
-            f'Remove-NetFirewallRule -DisplayName "DropMate LAN ({port})" -ErrorAction SilentlyContinue; '
+            f'Remove-NetFirewallRule -DisplayName "CtrlMate LAN ({port})" -ErrorAction SilentlyContinue; '
             + cmd
         )
         subprocess.Popen(

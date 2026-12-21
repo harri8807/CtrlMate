@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-contextBridge.exposeInMainWorld('dropmateAPI', {
+contextBridge.exposeInMainWorld('ctrlmateAPI', {
   getPathForFile: (file) => {
     try {
       return webUtils.getPathForFile(file);
@@ -44,8 +44,8 @@ contextBridge.exposeInMainWorld('dropmateAPI', {
 
   onClipboardItem: (cb) => {
     const handler = (_e, data) => cb(data);
-    ipcRenderer.on('dropmate:item', handler);
-    return () => ipcRenderer.removeListener('dropmate:item', handler);
+    ipcRenderer.on('ctrlmate:item', handler);
+    return () => ipcRenderer.removeListener('ctrlmate:item', handler);
   },
   onPopupData: (cb) => {
     const handler = (_e, data) => cb(data);
@@ -54,8 +54,8 @@ contextBridge.exposeInMainWorld('dropmateAPI', {
   },
   onRelayStatus: (cb) => {
     const handler = (_e, data) => cb(data);
-    ipcRenderer.on('dropmate:relayStatus', handler);
-    return () => ipcRenderer.removeListener('dropmate:relayStatus', handler);
+    ipcRenderer.on('ctrlmate:relayStatus', handler);
+    return () => ipcRenderer.removeListener('ctrlmate:relayStatus', handler);
   },
   onSettingsChanged: (cb) => {
     const handler = (_e, data) => cb(data);
@@ -64,8 +64,8 @@ contextBridge.exposeInMainWorld('dropmateAPI', {
   },
   onStatusSync: (cb) => {
     const handler = (_e, data) => cb(data);
-    ipcRenderer.on('dropmate:statusSync', handler);
-    return () => ipcRenderer.removeListener('dropmate:statusSync', handler);
+    ipcRenderer.on('ctrlmate:statusSync', handler);
+    return () => ipcRenderer.removeListener('ctrlmate:statusSync', handler);
   },
   onUpdateStatus: (cb) => {
     const handler = (_e, data) => cb(data);

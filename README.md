@@ -8,8 +8,7 @@
 
 [简体中文](./README.zh-CN.md) · [Download](#download) · [iOS Shortcuts guide](./docs/IOS_SHORTCUTS_GUIDE.md) · [Relay setup](./relay/README.md)
 
-<!-- TODO: replace this comment with a demo GIF (iPhone screenshot -> Ctrl+V on Windows).
-     Keep it under 10 MB so GitHub renders it inline. -->
+![CtrlMate Demo — iPhone screenshot to Windows Ctrl+V and offline OCR](./docs/demo.gif)
 
 CtrlMate is an Apple-style frosted-glass desktop companion for people who carry an **iPhone and a Windows PC**. Your phone needs **no app install** — a native iOS Shortcut plus a built-in mobile web page is all it takes. Send a screenshot or photo from your iPhone and it lands directly in the Windows clipboard, ready to paste with `Ctrl+V` into WeChat, Feishu, PowerPoint, Figma, or your browser.
 

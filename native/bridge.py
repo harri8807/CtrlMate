@@ -807,7 +807,7 @@ class BridgeService:
                     demo = {
                         "id": "demo_" + uuid.uuid4().hex[:6],
                         "kind": "text",
-                        "text": "【DropMate】您的登录验证码是 849201，5 分钟内有效。https://github.com",
+                        "text": "【CtrlMate】您的登录验证码是 849201，5 分钟内有效。https://github.com",
                         "hash": "demo",
                         "direction": "phone_to_pc",
                         "channel": "lan",
@@ -828,7 +828,7 @@ class BridgeService:
                     im = Image.new("RGB", (640, 400), (24, 30, 46))
                     dr = ImageDraw.Draw(im)
                     dr.rounded_rectangle([32, 32, 608, 368], radius=24, fill=(40, 52, 82), outline=(90, 160, 255), width=3)
-                    dr.text((72, 120), "DropMate Demo Photo", fill=(245, 248, 255))
+                    dr.text((72, 120), "CtrlMate Demo Photo", fill=(245, 248, 255))
                     dr.text((72, 175), "HEIC -> PNG Auto Converted", fill=(150, 210, 255))
                     dr.text((72, 230), "Ready for Ctrl+V & Offline OCR", fill=(120, 235, 160))
                     buf = io.BytesIO()

@@ -44,7 +44,7 @@ function renderPopup(item) {
     if (dragEl && item.filePath) {
       dragEl.addEventListener('dragstart', (e) => {
         e.preventDefault();
-        window.dropmateAPI.startDrag(item.filePath);
+        window.ctrlmateAPI.startDrag(item.filePath);
       });
     }
 
@@ -58,7 +58,7 @@ function renderPopup(item) {
       btn.textContent = '识别中...';
       btn.disabled = true;
       try {
-        const res = await window.dropmateAPI.ocrItem({
+        const res = await window.ctrlmateAPI.ocrItem({
           id: item.id,
           filePath: item.filePath,
           copyToClipboard: true,
@@ -78,7 +78,7 @@ function renderPopup(item) {
     };
 
     $('popFolderBtn').onclick = () => {
-      if (item.filePath) window.dropmateAPI.showInFolder(item.filePath);
+      if (item.filePath) window.ctrlmateAPI.showInFolder(item.filePath);
     };
     return;
   }
@@ -109,7 +109,7 @@ function renderPopup(item) {
     if (dragEl && item.filePath) {
       dragEl.addEventListener('dragstart', (e) => {
         e.preventDefault();
-        window.dropmateAPI.startDrag(item.filePath);
+        window.ctrlmateAPI.startDrag(item.filePath);
       });
     }
 
@@ -118,10 +118,10 @@ function renderPopup(item) {
       <button class="btn-chip" id="popFolderBtn" style="background: rgba(128,128,136,0.18); color: var(--text-primary);">打开目录</button>
     `;
     $('popOpenFileBtn').onclick = () => {
-      if (item.filePath) window.dropmateAPI.openFile(item.filePath);
+      if (item.filePath) window.ctrlmateAPI.openFile(item.filePath);
     };
     $('popFolderBtn').onclick = () => {
-      if (item.filePath) window.dropmateAPI.showInFolder(item.filePath);
+      if (item.filePath) window.ctrlmateAPI.showInFolder(item.filePath);
     };
     return;
   }
@@ -148,28 +148,28 @@ function renderPopup(item) {
 
   if ($('popOtpBtn')) {
     $('popOtpBtn').onclick = async () => {
-      await window.dropmateAPI.copyText(item.otpCode);
+      await window.ctrlmateAPI.copyText(item.otpCode);
       $('popStatus').textContent = `✓ 已单独复制验证码 ${item.otpCode}`;
     };
   }
   if ($('popUrlBtn')) {
-    $('popUrlBtn').onclick = () => window.dropmateAPI.openExternal(item.firstUrl);
+    $('popUrlBtn').onclick = () => window.ctrlmateAPI.openExternal(item.firstUrl);
   }
   if ($('popCopyBtn')) {
     $('popCopyBtn').onclick = async () => {
-      await window.dropmateAPI.copyText(item.text || '');
+      await window.ctrlmateAPI.copyText(item.text || '');
       $('popStatus').textContent = '✓ 已重新写入剪贴板';
     };
   }
 }
 
-$('closePopBtn').onclick = () => window.dropmateAPI.closePopup();
+$('closePopBtn').onclick = () => window.ctrlmateAPI.closePopup();
 
 const shell = $('popupShell');
-shell.addEventListener('mouseenter', () => window.dropmateAPI.pausePopupTimer(true));
-shell.addEventListener('mouseleave', () => window.dropmateAPI.pausePopupTimer(false));
+shell.addEventListener('mouseenter', () => window.ctrlmateAPI.pausePopupTimer(true));
+shell.addEventListener('mouseleave', () => window.ctrlmateAPI.pausePopupTimer(false));
 
-window.dropmateAPI.onPopupData(({ item }) => renderPopup(item));
-window.dropmateAPI.onSettingsChanged((s) => applyTheme(s.theme));
+window.ctrlmateAPI.onPopupData(({ item }) => renderPopup(item));
+window.ctrlmateAPI.onSettingsChanged((s) => applyTheme(s.theme));
 
-window.dropmateAPI.getSettings().then((s) => applyTheme(s.theme));
+window.ctrlmateAPI.getSettings().then((s) => applyTheme(s.theme));

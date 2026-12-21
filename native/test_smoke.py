@@ -31,7 +31,7 @@ async def run_tests():
             font = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 52)
         except Exception:
             font = ImageFont.load_default()
-        dr.text((40, 75), "DropMate 2026", fill=(10, 10, 10), font=font)
+        dr.text((40, 75), "CtrlMate 2026", fill=(10, 10, 10), font=font)
         jbuf = io.BytesIO()
         im.save(jbuf, format="JPEG", quality=92)
 
@@ -70,7 +70,7 @@ async def run_tests():
             async with sess.get(f"{base}/api/ping") as r:
                 assert r.status == 200
                 d = await r.json()
-                assert d["app"] == "DropMate"
+                assert d["app"] == "CtrlMate"
 
             # Unauthorized check
             async with sess.get(f"{base}/api/pull?token=wrong") as r:
@@ -80,7 +80,7 @@ async def run_tests():
             async with sess.get(f"{base}/m?token=test_secret_token_abc") as r:
                 assert r.status == 200
                 html = await r.text()
-                assert "DropMate" in html
+                assert "CtrlMate" in html
 
             # Push text with 2FA code & URL
             async with sess.post(
@@ -151,7 +151,7 @@ async def run_tests():
             # Generic file upload (iPhone -> PC PDF via /api/push/file)
             svc.files_dir = Path(tmp) / "files"
             svc.files_dir.mkdir(parents=True, exist_ok=True)
-            pdf_bytes = b"%PDF-1.4 DropMate test document content"
+            pdf_bytes = b"%PDF-1.4 CtrlMate test document content"
             form_pdf = aiohttp.FormData()
             form_pdf.add_field("file", pdf_bytes, filename="项目方案.pdf", content_type="application/pdf")
             async with sess.post(f"{base}/api/push/file?token=test_secret_token_abc", data=form_pdf) as r:
@@ -181,11 +181,11 @@ async def run_tests():
     print("      OK: all LAN HTTP endpoints verified!")
 
     print("[5/5] Testing smart metadata extractor...")
-    meta = bridge.extract_smart_meta("Your code is 778899 for https://dropmate.app")
+    meta = bridge.extract_smart_meta("Your code is 778899 for https://ctrlmate.app")
     assert meta["otpCode"] == "778899"
-    assert meta["firstUrl"] == "https://dropmate.app"
+    assert meta["firstUrl"] == "https://ctrlmate.app"
     print("      OK: smart metadata extraction verified!")
-    print("\nALL DROPMATE SMOKE TESTS PASSED!")
+    print("\nALL CTRLMATE SMOKE TESTS PASSED!")
 
 
 if __name__ == "__main__":

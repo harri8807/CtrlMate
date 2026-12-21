@@ -1,5 +1,5 @@
 /**
- * DropMate Ephemeral Relay (Cloudflare Workers + KV)
+ * CtrlMate Ephemeral Relay (Cloudflare Workers + KV)
  * Solves Company Wi-Fi client isolation & 5G cellular sync with zero server cost.
  * All payloads expire automatically in 10 minutes (TTL = 600s) and burn-after-read on PC pickup.
  */
@@ -14,7 +14,7 @@ function json(data, status = 200) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-DropMate-Token, X-Filename, X-Content-Hash, X-Batch-Id, X-Batch-Index, X-Batch-Total',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-CtrlMate-Token, X-DropMate-Token, X-Filename, X-Content-Hash, X-Batch-Id, X-Batch-Index, X-Batch-Total',
       'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
     },
   });
@@ -30,7 +30,7 @@ function timingSafeEqual(a, b) {
 }
 
 function getProvidedToken(request, url) {
-  const hdr = request.headers.get('X-DropMate-Token') || '';
+  const hdr = request.headers.get('X-CtrlMate-Token') || request.headers.get('X-DropMate-Token') || '';
   if (hdr.trim()) return hdr.trim();
   const auth = request.headers.get('Authorization') || '';
   if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
@@ -38,7 +38,7 @@ function getProvidedToken(request, url) {
 }
 
 function checkAuth(request, url, env) {
-  const expected = (env.DROPMATE_TOKEN || '').trim();
+  const expected = (env.CTRLMATE_TOKEN || env.DROPMATE_TOKEN || '').trim();
   if (!expected) return false;
   return timingSafeEqual(getProvidedToken(request, url), expected);
 }
@@ -59,14 +59,14 @@ function renderMobileRelayHtml(token) {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-title" content="DropMate" />
+<meta name="apple-mobile-web-app-title" content="CtrlMate" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#0f1014" media="(prefers-color-scheme: dark)" />
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png" />
 <link rel="manifest" href="/manifest.json?token=${safeTokUrl}" />
-<title>DropMate 5G 中继</title>
+<title>CtrlMate 5G 中继</title>
 <style>
   :root { --bg:#f2f2f7; --card:#fff; --border:rgba(0,0,0,0.08); --text:#1c1c1e; --sub:rgba(60,60,67,0.62); --blue:#007aff; --purple:#9b30d9; --green:#28cd41; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0f1014; --card:rgba(255,255,255,0.08); --border:rgba(255,255,255,0.12); --text:#f5f5f7; --sub:rgba(235,235,245,0.62); --blue:#0a84ff; --purple:#bf5af2; --green:#30d158; } }
@@ -94,8 +94,8 @@ function renderMobileRelayHtml(token) {
 <body>
   <div class="head">
     <div class="brand-row">
-      <img class="brand-logo" src="/apple-touch-icon.png" alt="DropMate" />
-      <div style="font-size:21px;font-weight:700;">DropMate</div>
+      <img class="brand-logo" src="/apple-touch-icon.png" alt="CtrlMate" />
+      <div style="font-size:21px;font-weight:700;">CtrlMate</div>
     </div>
     <span class="pill">● 5G / 跨网中继</span>
   </div>
@@ -142,7 +142,7 @@ async function pull(silent){
     if(!item){ box.textContent="暂无最近 10 分钟内的电脑内容"; btn.textContent="复制到 iPhone"; return; }
     if(item.kind==="text"){ box.textContent=item.text||""; btn.textContent="复制文字到 iPhone"; if(isLive) toast("✨ 收到电脑新文本"); }
     else if(item.kind==="file"){
-      const fn = (item.filename||"DropMate_File").replace(/</g,"&lt;");
+      const fn = (item.filename||"CtrlMate_File").replace(/</g,"&lt;");
       box.innerHTML='<div style="font-weight:600;">📎 '+fn+'</div><div style="font-size:12px;color:var(--sub);margin-top:4px;">电脑发来的文件，点击下方按钮下载或保存</div>';
       btn.textContent="下载 / 保存文件";
       if(isLive) toast("✨ 收到电脑新文件！");
@@ -180,7 +180,7 @@ document.getElementById("copyBtn").onclick = async () => {
     try {
       const resp = await fetch(dlUrl);
       const blob = await resp.blob();
-      const file = new File([blob], latestItem.filename||(latestItem.kind==="file"?"DropMate_File":"DropMate.png"), { type: latestItem.mimeType||blob.type||"application/octet-stream" });
+      const file = new File([blob], latestItem.filename||(latestItem.kind==="file"?"CtrlMate_File":"CtrlMate.png"), { type: latestItem.mimeType||blob.type||"application/octet-stream" });
       if(navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title: file.name }); return; }
       window.location.href = dlUrl;
     } catch(e){ if(!e || e.name!=="AbortError") window.location.href = dlUrl; }
@@ -224,8 +224,8 @@ export default {
       const startUrl = tok ? `/m?token=${encodeURIComponent(tok)}` : '/m';
       return new Response(
         JSON.stringify({
-          name: 'DropMate',
-          short_name: 'DropMate',
+          name: 'CtrlMate',
+          short_name: 'CtrlMate',
           start_url: startUrl,
           display: 'standalone',
           background_color: '#f2f2f7',
@@ -251,20 +251,20 @@ export default {
     if (path === '/api/ping') {
       return json({
         ok: true,
-        app: 'DropMate-Relay',
+        app: 'CtrlMate-Relay',
         mode: 'cloudflare-worker',
-        authConfigured: Boolean(env.DROPMATE_TOKEN),
+        authConfigured: Boolean(env.CTRLMATE_TOKEN || env.DROPMATE_TOKEN),
       });
     }
 
     if (!checkAuth(request, url, env)) {
       if (path === '/m' || path === '/') {
-        return new Response('Unauthorized: missing or invalid DropMate token.', { status: 401 });
+        return new Response('Unauthorized: missing or invalid CtrlMate token.', { status: 401 });
       }
       return json({ ok: false, error: 'Unauthorized' }, 401);
     }
 
-    const kv = env.DROPMATE_KV;
+    const kv = env.CTRLMATE_KV || env.DROPMATE_KV;
 
     // Zero-app mobile web page over 5G / company Wi-Fi
     if ((path === '/m' || path === '/') && request.method === 'GET') {

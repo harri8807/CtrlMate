@@ -116,6 +116,7 @@ class RelayClient:
     def _headers(self) -> Dict[str, str]:
         return {
             "Authorization": f"Bearer {self.token}",
+            "X-CtrlMate-Token": self.token,
             "X-DropMate-Token": self.token,
         }
 
@@ -126,7 +127,11 @@ class RelayClient:
         try:
             sess = await self._ensure_session()
             proxy = self._get_proxy_url(url)
-            async with sess.get(f"{url}/api/ping", headers={"X-DropMate-Token": token}, proxy=proxy) as resp:
+            async with sess.get(
+                f"{url}/api/ping",
+                headers={"Authorization": f"Bearer {token}", "X-CtrlMate-Token": token, "X-DropMate-Token": token},
+                proxy=proxy,
+            ) as resp:
                 data = await resp.json()
                 return {"ok": resp.status == 200 and bool(data.get("ok")), "data": data, "status": resp.status}
         except Exception as exc:

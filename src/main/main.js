@@ -7,7 +7,7 @@ const { checkForUpdates, downloadAndInstallUpdate } = require('./updater');
 const pkg = require('../../package.json');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
-const SETTINGS_PATH = path.join(app.getPath('userData'), 'dropmate-settings.json');
+const SETTINGS_PATH = path.join(app.getPath('userData'), 'ctrlmate-settings.json');
 
 function isMsixPackage() {
   if (process.windowsStore) return true;
@@ -24,7 +24,7 @@ const DEFAULT_SETTINGS = {
   popupAutoHideSec: 9,
   launchAtStartup: false,
   autoCheckUpdate: true,
-  githubRepo: 'harri8807/DropMate',
+  githubRepo: 'harri8807/CtrlMate',
   globalHotkey: 'CommandOrControl+Alt+D',
 };
 
@@ -238,20 +238,20 @@ function updateTrayMenu() {
 
   const lanLine = latestState
     ? `局域网：${latestState.lanUrl || '未启动'}`
-    : 'DropMate 正在启动...';
+    : 'CtrlMate 正在启动...';
   const relayLine = relayOnline
     ? '跨网中继：已连接（公司 Wi-Fi / 5G 可用）'
     : latestState && latestState.relayEnabled
       ? '跨网中继：连接中...'
       : '跨网中继：未启用';
 
-  tray.setToolTip(`DropMate\n${lanLine}\n${relayLine}`);
+  tray.setToolTip(`CtrlMate\n${lanLine}\n${relayLine}`);
 
   const template = [
     { label: lanLine, enabled: false },
     { label: relayLine, enabled: false },
     { type: 'separator' },
-    { label: '打开 DropMate 控制中心', click: () => createDashboardWindow() },
+    { label: '打开 CtrlMate 控制中心', click: () => createDashboardWindow() },
     { label: '配对 iPhone（扫码 / 快捷指令）', click: () => createWizardWindow() },
     {
       label: '预览收到内容浮窗',
@@ -270,7 +270,7 @@ function updateTrayMenu() {
     },
     { type: 'separator' },
     {
-      label: '退出 DropMate',
+      label: '退出 CtrlMate',
       click: () => {
         isQuitting = true;
         app.quit();
@@ -282,7 +282,7 @@ function updateTrayMenu() {
 
 function setupTray() {
   tray = new Tray(createTrayIcon(true, false));
-  tray.setToolTip('DropMate');
+  tray.setToolTip('CtrlMate');
   tray.on('click', () => {
     if (dashboardWin && !dashboardWin.isDestroyed() && dashboardWin.isVisible()) {
       dashboardWin.hide();
@@ -300,19 +300,19 @@ function setupBridge() {
     if (payload && payload.state) {
       latestState = payload.state;
       updateTrayMenu();
-      broadcast('dropmate:statusSync', latestState);
+      broadcast('ctrlmate:statusSync', latestState);
     }
     try {
       const full = await bridge.call('get_status');
       latestState = full;
       updateTrayMenu();
-      broadcast('dropmate:statusSync', full);
+      broadcast('ctrlmate:statusSync', full);
     } catch {}
   });
 
   bridge.on('clipboard_item', (payload) => {
     if (!payload || !payload.item) return;
-    broadcast('dropmate:item', payload);
+    broadcast('ctrlmate:item', payload);
     if (payload.showPopup && settings.showPopupOnReceive) {
       showPopupWithItem(payload.item);
     }
@@ -323,7 +323,7 @@ function setupBridge() {
       latestState.relayStatus = st;
     }
     updateTrayMenu();
-    broadcast('dropmate:relayStatus', st);
+    broadcast('ctrlmate:relayStatus', st);
   });
 
   bridge.start();
@@ -345,7 +345,7 @@ function setupIPC() {
     const st = await bridge.call('set_config', patch || {});
     latestState = { ...(latestState || {}), ...st };
     updateTrayMenu();
-    broadcast('dropmate:statusSync', latestState);
+    broadcast('ctrlmate:statusSync', latestState);
     return st;
   });
 
@@ -353,7 +353,7 @@ function setupIPC() {
     const st = await bridge.call('regenerate_token', opts || {});
     latestState = { ...(latestState || {}), ...st };
     updateTrayMenu();
-    broadcast('dropmate:statusSync', latestState);
+    broadcast('ctrlmate:statusSync', latestState);
     return st;
   });
 
@@ -403,7 +403,7 @@ function setupIPC() {
         error: 'Microsoft Store 版本由应用商店自动更新',
       };
     }
-    const repo = repoOverride || settings.githubRepo || 'harri8807/DropMate';
+    const repo = repoOverride || settings.githubRepo || 'harri8807/CtrlMate';
     const res = await checkForUpdates({
       repo,
       currentVersion: pkg.version || app.getVersion(),
@@ -545,7 +545,7 @@ if (!gotLock) {
       setTimeout(async () => {
         try {
           const res = await checkForUpdates({
-            repo: settings.githubRepo || 'harri8807/DropMate',
+            repo: settings.githubRepo || 'harri8807/CtrlMate',
             currentVersion: pkg.version || app.getVersion(),
           });
           if (res.ok) {

@@ -72,7 +72,7 @@ function encodeRgbaToPng(rgba, w, h) {
   return Buffer.concat([sig, pngChunk('IHDR', ihdr), pngChunk('IDAT', idat), pngChunk('IEND', Buffer.alloc(0))]);
 }
 
-// Fallback pure-JS 32x32 DropMate system tray icon if asset files are unavailable
+// Fallback pure-JS 32x32 CtrlMate system tray icon if asset files are unavailable
 function createFallbackTrayIcon(online = true, relayActive = false) {
   const w = 32;
   const h = 32;

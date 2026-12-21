@@ -45,7 +45,8 @@ class LanServer:
         if not expected:
             return True
         provided = (
-            request.headers.get("X-DropMate-Token")
+            request.headers.get("X-CtrlMate-Token")
+            or request.headers.get("X-DropMate-Token")
             or request.query.get("token")
             or ""
         ).strip()
@@ -56,7 +57,7 @@ class LanServer:
         return provided == expected
 
     def _unauthorized(self) -> web.Response:
-        return web.json_response({"ok": False, "error": "Unauthorized: invalid DropMate token"}, status=401)
+        return web.json_response({"ok": False, "error": "Unauthorized: invalid CtrlMate token"}, status=401)
 
     async def start(self, port: int = 38421) -> Dict[str, Any]:
         await self.stop()
@@ -114,8 +115,8 @@ class LanServer:
         start_url = f"/m?token={quote(tok)}" if tok else "/m"
         return web.json_response(
             {
-                "name": "DropMate",
-                "short_name": "DropMate",
+                "name": "CtrlMate",
+                "short_name": "CtrlMate",
                 "start_url": start_url,
                 "display": "standalone",
                 "background_color": "#f2f2f7",
@@ -137,7 +138,7 @@ class LanServer:
         return web.json_response(
             {
                 "ok": True,
-                "app": "DropMate",
+                "app": "CtrlMate",
                 "version": st.get("version", "0.1.0"),
                 "deviceName": st.get("deviceName", "Windows PC"),
                 "lanIp": st.get("lanIp"),
@@ -149,7 +150,7 @@ class LanServer:
     async def _handle_mobile_page(self, request: web.Request) -> web.Response:
         if not self._check_auth(request):
             return web.Response(
-                text="<h1>DropMate</h1><p>请扫描电脑端 DropMate 配对向导中的二维码打开。</p>",
+                text="<h1>CtrlMate</h1><p>请扫描电脑端 CtrlMate 配对向导中的二维码打开。</p>",
                 content_type="text/html",
                 charset="utf-8",
                 status=401,

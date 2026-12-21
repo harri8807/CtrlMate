@@ -54,7 +54,7 @@ async function checkForUpdates({ repo, currentVersion }) {
   if (!cleanRepo || !cleanRepo.includes('/')) {
     return {
       ok: false,
-      error: 'GitHub 仓库格式不正确（示例：harri8807/DropMate）',
+      error: 'GitHub 仓库格式不正确（示例：harri8807/CtrlMate）',
     };
   }
 
@@ -64,7 +64,7 @@ async function checkForUpdates({ repo, currentVersion }) {
     const timer = setTimeout(() => controller.abort(), 12000);
     const resp = await fetchFn(apiUrl, {
       headers: {
-        'User-Agent': `DropMate/${currentVersion}`,
+        'User-Agent': `CtrlMate/${currentVersion}`,
         Accept: 'application/vnd.github+json',
       },
       signal: controller.signal,
@@ -137,7 +137,7 @@ async function downloadWithCandidate(url, destPath, expectedSize, sourceLabel, i
   let resp;
   try {
     resp = await fetchFn(url, {
-      headers: { 'User-Agent': 'DropMate-Updater' },
+      headers: { 'User-Agent': 'CtrlMate-Updater' },
       signal: controller.signal,
     });
   } finally {

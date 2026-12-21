@@ -246,7 +246,7 @@ function renderHistory() {
     el.addEventListener('dragstart', (e) => {
       e.preventDefault();
       const fp = el.getAttribute('data-drag-path');
-      if (fp) window.dropmateAPI.startDrag(fp);
+      if (fp) window.ctrlmateAPI.startDrag(fp);
     });
   });
 }
@@ -260,28 +260,28 @@ $('historyList').addEventListener('click', async (e) => {
 
   try {
     if (act === 'copy') {
-      await window.dropmateAPI.copyItem(id);
+      await window.ctrlmateAPI.copyItem(id);
       showToast('✓ 已写入 Windows 剪贴板，直接 Ctrl+V');
     } else if (act === 'copy-raw') {
-      await window.dropmateAPI.copyText(btn.getAttribute('data-val') || '');
+      await window.ctrlmateAPI.copyText(btn.getAttribute('data-val') || '');
       showToast('✓ 已复制验证码');
     } else if (act === 'open-url') {
-      await window.dropmateAPI.openExternal(btn.getAttribute('data-val') || '');
+      await window.ctrlmateAPI.openExternal(btn.getAttribute('data-val') || '');
     } else if (act === 'open-file') {
-      await window.dropmateAPI.openFile(btn.getAttribute('data-path') || '');
+      await window.ctrlmateAPI.openFile(btn.getAttribute('data-path') || '');
     } else if (act === 'reveal') {
-      await window.dropmateAPI.showInFolder(btn.getAttribute('data-path') || '');
+      await window.ctrlmateAPI.showInFolder(btn.getAttribute('data-path') || '');
     } else if (act === 'push-phone') {
       const fp = btn.getAttribute('data-path') || '';
       if (fp) {
-        await window.dropmateAPI.stagePcFile(fp);
+        await window.ctrlmateAPI.stagePcFile(fp);
         showToast('✓ 已推给手机！扫码页将自动弹出，或点快捷指令直接粘贴');
       }
     } else if (act === 'ocr') {
       const orig = btn.textContent;
       btn.textContent = '识别中...';
       btn.disabled = true;
-      const res = await window.dropmateAPI.ocrItem({
+      const res = await window.ctrlmateAPI.ocrItem({
         id,
         filePath: btn.getAttribute('data-path') || '',
         copyToClipboard: true,
@@ -297,7 +297,7 @@ $('historyList').addEventListener('click', async (e) => {
         showToast(res && res.text === '' ? '图片中未检测到文字' : 'OCR 识别失败');
       }
     } else if (act === 'delete') {
-      const res = await window.dropmateAPI.deleteHistoryItem(id);
+      const res = await window.ctrlmateAPI.deleteHistoryItem(id);
       historyItems = (res && res.history) || historyItems.filter((x) => x.id !== id);
       renderHistory();
     }
@@ -322,7 +322,7 @@ async function stageFilesToPhone(filePaths) {
   let lastErr = '';
   for (const fp of valid) {
     try {
-      await window.dropmateAPI.stagePcFile(fp);
+      await window.ctrlmateAPI.stagePcFile(fp);
       staged++;
     } catch (err) {
       lastErr = err.message || String(err);
@@ -335,11 +335,11 @@ async function stageFilesToPhone(filePaths) {
   }
 }
 
-// Drag & Drop or Click PC files into DropMate -> stage for iPhone
+// Drag & Drop or Click PC files into CtrlMate -> stage for iPhone
 const dropzone = $('pcDropzone');
 dropzone.addEventListener('click', async () => {
   try {
-    const paths = await window.dropmateAPI.pickImageFiles();
+    const paths = await window.ctrlmateAPI.pickImageFiles();
     if (paths && paths.length) {
       await stageFilesToPhone(paths);
     }
@@ -362,7 +362,7 @@ dropzone.addEventListener('click', async () => {
 dropzone.addEventListener('drop', async (e) => {
   const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
   if (!files.length) return;
-  const paths = files.map((f) => window.dropmateAPI.getPathForFile(f)).filter(Boolean);
+  const paths = files.map((f) => window.ctrlmateAPI.getPathForFile(f)).filter(Boolean);
   if (!paths.length) {
     showToast('未能读取拖入文件路径，请尝试点击此区域选择图片');
     return;
@@ -373,24 +373,24 @@ dropzone.addEventListener('drop', async (e) => {
 // Window & Hero buttons
 $('themeBtn').onclick = async () => {
   const next = (appSettings.theme || 'light') === 'light' ? 'dark' : 'light';
-  appSettings = await window.dropmateAPI.saveSettings({ theme: next });
+  appSettings = await window.ctrlmateAPI.saveSettings({ theme: next });
   applyTheme(appSettings.theme);
 };
-$('minBtn').onclick = () => window.dropmateAPI.minimizeWindow();
-$('closeBtn').onclick = () => window.dropmateAPI.hideWindow();
-$('openWizardBtn').onclick = () => window.dropmateAPI.openWizard();
-$('testToastBtn').onclick = () => window.dropmateAPI.simulateToast('text');
-$('testImgBtn').onclick = () => window.dropmateAPI.simulateToast('image');
+$('minBtn').onclick = () => window.ctrlmateAPI.minimizeWindow();
+$('closeBtn').onclick = () => window.ctrlmateAPI.hideWindow();
+$('openWizardBtn').onclick = () => window.ctrlmateAPI.openWizard();
+$('testToastBtn').onclick = () => window.ctrlmateAPI.simulateToast('text');
+$('testImgBtn').onclick = () => window.ctrlmateAPI.simulateToast('image');
 
 $('copyLanBtn').onclick = async () => {
   if (bridgeState && bridgeState.lanUrl) {
-    await window.dropmateAPI.copyText(bridgeState.lanUrl);
+    await window.ctrlmateAPI.copyText(bridgeState.lanUrl);
     showToast('✓ 已复制局域网地址');
   }
 };
 
 $('clearHistoryBtn').onclick = async () => {
-  await window.dropmateAPI.clearHistory();
+  await window.ctrlmateAPI.clearHistory();
   historyItems = [];
   renderHistory();
   showToast('已清空流转历史');
@@ -399,7 +399,7 @@ $('clearHistoryBtn').onclick = async () => {
 // Relay actions
 $('saveRelayBtn').onclick = async () => {
   try {
-    const st = await window.dropmateAPI.saveBridgeConfig({
+    const st = await window.ctrlmateAPI.saveBridgeConfig({
       relayEnabled: $('relayEnabledToggle').checked,
       relayUrl: $('relayUrlInput').value.trim(),
       relayToken: $('relayTokenInput').value.trim(),
@@ -421,7 +421,7 @@ $('testRelayBtn').onclick = async () => {
   $('testRelayBtn').disabled = true;
   $('testRelayBtn').textContent = '检测中...';
   try {
-    const res = await window.dropmateAPI.testRelay({ relayUrl: url, relayToken: tok });
+    const res = await window.ctrlmateAPI.testRelay({ relayUrl: url, relayToken: tok });
     showToast(res && res.ok ? '✓ 中继连接成功（5G/公司网可用）' : '连接失败，请检查地址与密钥');
   } catch (err) {
     showToast(`连接失败: ${err.message}`);
@@ -432,12 +432,12 @@ $('testRelayBtn').onclick = async () => {
 };
 
 // Settings toggles
-$('autoCopyToggle').onchange = (e) => window.dropmateAPI.saveBridgeConfig({ autoCopyIncoming: e.target.checked });
-$('autoSyncPcToggle').onchange = (e) => window.dropmateAPI.saveBridgeConfig({ autoSyncPcClipboard: e.target.checked });
-$('autoOcrToggle').onchange = (e) => window.dropmateAPI.saveBridgeConfig({ autoOcrOnImage: e.target.checked });
-$('showPopupToggle').onchange = (e) => window.dropmateAPI.saveSettings({ showPopupOnReceive: e.target.checked });
-$('launchAtStartupToggle').onchange = (e) => window.dropmateAPI.saveSettings({ launchAtStartup: e.target.checked });
-$('autoCheckUpdateToggle').onchange = (e) => window.dropmateAPI.saveSettings({ autoCheckUpdate: e.target.checked });
+$('autoCopyToggle').onchange = (e) => window.ctrlmateAPI.saveBridgeConfig({ autoCopyIncoming: e.target.checked });
+$('autoSyncPcToggle').onchange = (e) => window.ctrlmateAPI.saveBridgeConfig({ autoSyncPcClipboard: e.target.checked });
+$('autoOcrToggle').onchange = (e) => window.ctrlmateAPI.saveBridgeConfig({ autoOcrOnImage: e.target.checked });
+$('showPopupToggle').onchange = (e) => window.ctrlmateAPI.saveSettings({ showPopupOnReceive: e.target.checked });
+$('launchAtStartupToggle').onchange = (e) => window.ctrlmateAPI.saveSettings({ launchAtStartup: e.target.checked });
+$('autoCheckUpdateToggle').onchange = (e) => window.ctrlmateAPI.saveSettings({ autoCheckUpdate: e.target.checked });
 
 function renderUpdateInfo(info) {
   if (!info) return;
@@ -477,7 +477,7 @@ function applyAboutAndSettings(s) {
   $('aboutAuthor').textContent = author;
   $('aboutAuthor').setAttribute('href', authorUrl);
   $('aboutAuthor').setAttribute('title', authorUrl);
-  $('footerVersion').textContent = `DropMate · v${ver} · Author: ${author} · 快捷键 Ctrl+Alt+D`;
+  $('footerVersion').textContent = `CtrlMate · v${ver} · Author: ${author} · 快捷键 Ctrl+Alt+D`;
 
   if (s.isStoreBuild) {
     if ($('settingAutoUpdateRow')) $('settingAutoUpdateRow').style.display = 'none';
@@ -493,8 +493,8 @@ $('btnCheckUpdate').onclick = async () => {
   btn.disabled = true;
   btn.textContent = '检查中…';
   try {
-    const repo = (appSettings && appSettings.githubRepo) || 'harri8807/DropMate';
-    const res = await window.dropmateAPI.checkUpdate(repo);
+    const repo = (appSettings && appSettings.githubRepo) || 'harri8807/CtrlMate';
+    const res = await window.ctrlmateAPI.checkUpdate(repo);
     renderUpdateInfo(res);
     if (!res.ok) {
       showToast(res.error || '检查更新失败');
@@ -512,12 +512,12 @@ $('btnCheckUpdate').onclick = async () => {
 };
 
 $('btnBannerBrowser').onclick = () => {
-  const repo = (appSettings && appSettings.githubRepo) || 'harri8807/DropMate';
+  const repo = (appSettings && appSettings.githubRepo) || 'harri8807/CtrlMate';
   const url =
     (latestUpdateInfo && latestUpdateInfo.asset && latestUpdateInfo.asset.downloadUrl) ||
     (latestUpdateInfo && latestUpdateInfo.htmlUrl) ||
     `https://github.com/${repo}/releases`;
-  window.dropmateAPI.openExternal(url);
+  window.ctrlmateAPI.openExternal(url);
 };
 
 $('btnBannerInstall').onclick = async () => {
@@ -529,7 +529,7 @@ $('btnBannerInstall').onclick = async () => {
   $('updateSpeedLine').style.display = 'block';
   $('updateSpeedLine').textContent = '';
   try {
-    const res = await window.dropmateAPI.installUpdate(latestUpdateInfo);
+    const res = await window.ctrlmateAPI.installUpdate(latestUpdateInfo);
     if (res && res.ok) {
       $('updateProgressFill').style.width = '100%';
       showToast(res.message || '更新完成');
@@ -551,7 +551,7 @@ $('btnBannerInstall').onclick = async () => {
     el.addEventListener('click', (e) => {
       e.preventDefault();
       const href = el.getAttribute('href');
-      if (href) window.dropmateAPI.openExternal(href);
+      if (href) window.ctrlmateAPI.openExternal(href);
     });
   }
 });
@@ -560,7 +560,7 @@ $('saveNetBtn').onclick = async () => {
   try {
     const port = parseInt($('portInput').value, 10) || 38421;
     const preferredIp = $('nicSelect').value || '';
-    const st = await window.dropmateAPI.saveBridgeConfig({ port, preferredIp });
+    const st = await window.ctrlmateAPI.saveBridgeConfig({ port, preferredIp });
     renderStatus(st);
     showToast(`✓ 已切换到 ${st.lanUrl}`);
   } catch (err) {
@@ -570,7 +570,7 @@ $('saveNetBtn').onclick = async () => {
 
 $('firewallBtn').onclick = async () => {
   try {
-    await window.dropmateAPI.addFirewallRule();
+    await window.ctrlmateAPI.addFirewallRule();
     showToast('已弹出管理员授权，同意后即可放行局域网端口');
   } catch (err) {
     showToast(`操作失败: ${err.message}`);
@@ -579,26 +579,26 @@ $('firewallBtn').onclick = async () => {
 
 $('openCacheBtn').onclick = () => {
   if (bridgeState && bridgeState.cacheDir) {
-    window.dropmateAPI.openCacheFolder(bridgeState.cacheDir);
+    window.ctrlmateAPI.openCacheFolder(bridgeState.cacheDir);
   }
 };
 
 $('regenTokenBtn').onclick = async () => {
-  const st = await window.dropmateAPI.regenerateToken({});
+  const st = await window.ctrlmateAPI.regenerateToken({});
   renderStatus(st);
   showToast('✓ 已重置安全 Token，请重新扫码配对');
 };
 
 // Live events from main process
-window.dropmateAPI.onSettingsChanged((s) => {
+window.ctrlmateAPI.onSettingsChanged((s) => {
   applyAboutAndSettings(s);
 });
 
-window.dropmateAPI.onUpdateStatus((info) => {
+window.ctrlmateAPI.onUpdateStatus((info) => {
   renderUpdateInfo(info);
 });
 
-window.dropmateAPI.onUpdateProgress((p) => {
+window.ctrlmateAPI.onUpdateProgress((p) => {
   if (p && typeof p.percent === 'number') {
     $('updateProgressTrack').classList.add('show');
     $('updateProgressFill').style.width = `${p.percent}%`;
@@ -610,7 +610,7 @@ window.dropmateAPI.onUpdateProgress((p) => {
   }
 });
 
-window.dropmateAPI.onStatusSync((st) => {
+window.ctrlmateAPI.onStatusSync((st) => {
   renderStatus(st);
   if (Array.isArray(st.history)) {
     historyItems = st.history;
@@ -618,20 +618,20 @@ window.dropmateAPI.onStatusSync((st) => {
   }
 });
 
-window.dropmateAPI.onRelayStatus((rs) => renderRelayBadges(rs));
+window.ctrlmateAPI.onRelayStatus((rs) => renderRelayBadges(rs));
 
-window.dropmateAPI.onClipboardItem(({ item }) => {
+window.ctrlmateAPI.onClipboardItem(({ item }) => {
   if (!item || item.simulated) return;
   historyItems = [item, ...historyItems.filter((x) => x.id !== item.id)].slice(0, 60);
   renderHistory();
 });
 
 async function init() {
-  const s = await window.dropmateAPI.getSettings();
+  const s = await window.ctrlmateAPI.getSettings();
   applyAboutAndSettings(s);
 
   try {
-    const st = await window.dropmateAPI.getStatus();
+    const st = await window.ctrlmateAPI.getStatus();
     renderStatus(st);
     historyItems = st.history || [];
     renderHistory();

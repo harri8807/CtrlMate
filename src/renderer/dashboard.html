@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DropMate</title>
+  <title>CtrlMate</title>
   <link rel="icon" type="image/svg+xml" href="../assets/icon.svg" />
   <link rel="stylesheet" href="./styles/apple.css" />
 </head>
@@ -13,10 +13,10 @@
     <div class="titlebar">
       <div class="titlebar-brand">
         <span class="brand-icon-wrap">
-          <img class="brand-icon" src="../assets/icon.svg" alt="DropMate" />
+          <img class="brand-icon" src="../assets/icon.svg" alt="CtrlMate" />
           <span class="brand-dot" id="brandDot"></span>
         </span>
-        <span>DropMate</span>
+        <span>CtrlMate</span>
         <span class="version-pill" id="versionPill">v0.1.0</span>
       </div>
       <div class="window-controls">
@@ -123,7 +123,7 @@
 
           <div class="field" style="margin-top: 8px;">
             <label>Cloudflare Worker 中继地址（HTTPS）</label>
-            <input class="apple-input" id="relayUrlInput" placeholder="https://dropmate-relay.yourname.workers.dev" />
+            <input class="apple-input" id="relayUrlInput" placeholder="https://ctrlmate-relay.yourname.workers.dev" />
           </div>
 
           <div class="field">
@@ -141,9 +141,9 @@
           <div class="card-title" style="margin-bottom: 6px;">⚡ 1 分钟免费部署你的私有中继</div>
           <div style="font-size: 11.5px; color: var(--text-secondary); line-height: 1.6;">
             仓库内置了开箱即用的 <span class="code-chip">relay/</span> 目录（Cloudflare Workers + KV 免费额度：单张图片最高支持 20MB，10 分钟自动过期销毁）：<br />
-            1. 进入 <span class="code-chip">relay/</span> 执行 <span class="code-chip">npx wrangler kv namespace create DROPMATE_KV</span><br />
+            1. 进入 <span class="code-chip">relay/</span> 执行 <span class="code-chip">npx wrangler kv namespace create CTRLMATE_KV</span><br />
             2. 将生成的 KV ID 填入 <span class="code-chip">wrangler.toml</span> 并执行 <span class="code-chip">npx wrangler deploy</span><br />
-            3. 将上方密钥配置到 Worker 的 <span class="code-chip">DROPMATE_TOKEN</span>，再填回此处即可！
+            3. 将上方密钥配置到 Worker 的 <span class="code-chip">CTRLMATE_TOKEN</span>，再填回此处即可！
           </div>
         </div>
       </div>
@@ -268,7 +268,7 @@
           </div>
         </section>
 
-        <div id="footerVersion" class="footer-version">DropMate · v0.1.0 · Author: o_mesut · 快捷键 Ctrl+Alt+D</div>
+        <div id="footerVersion" class="footer-version">CtrlMate · v0.1.0 · Author: o_mesut · 快捷键 Ctrl+Alt+D</div>
       </div>
     </div>
   </div>

@@ -74,7 +74,7 @@ $('qrModeRelayBtn').onclick = () => {
 $('copyActiveUrlBtn').onclick = async () => {
   const txt = $('activeUrlText').textContent;
   if (txt && txt.startsWith('http')) {
-    await window.dropmateAPI.copyText(txt);
+    await window.ctrlmateAPI.copyText(txt);
     showToast('✓ 已复制扫码链接');
   }
 };
@@ -84,7 +84,7 @@ document.querySelectorAll('[data-copy-target]').forEach((btn) => {
     const targetId = btn.getAttribute('data-copy-target');
     const txt = $(targetId).textContent;
     if (txt) {
-      await window.dropmateAPI.copyText(txt);
+      await window.ctrlmateAPI.copyText(txt);
       showToast('✓ 已复制到剪贴板');
     }
   });
@@ -92,7 +92,7 @@ document.querySelectorAll('[data-copy-target]').forEach((btn) => {
 
 $('wizFirewallBtn').onclick = async () => {
   try {
-    await window.dropmateAPI.addFirewallRule();
+    await window.ctrlmateAPI.addFirewallRule();
     showToast('已请求管理员权限放行防火墙端口');
   } catch (err) {
     showToast(`操作失败: ${err.message}`);
@@ -102,18 +102,18 @@ $('wizFirewallBtn').onclick = async () => {
 $('copyFwBtn').onclick = async () => {
   const txt = $('fwCmdText').textContent;
   if (txt) {
-    await window.dropmateAPI.copyText(txt);
+    await window.ctrlmateAPI.copyText(txt);
     showToast('✓ 已复制防火墙命令');
   }
 };
 
-$('closeBtn').onclick = () => window.dropmateAPI.hideWindow();
-window.dropmateAPI.onSettingsChanged((s) => applyTheme(s.theme));
+$('closeBtn').onclick = () => window.ctrlmateAPI.hideWindow();
+window.ctrlmateAPI.onSettingsChanged((s) => applyTheme(s.theme));
 
 async function init() {
-  const s = await window.dropmateAPI.getSettings();
+  const s = await window.ctrlmateAPI.getSettings();
   applyTheme(s.theme);
-  const info = await window.dropmateAPI.getPairingInfo();
+  const info = await window.ctrlmateAPI.getPairingInfo();
   renderPairInfo(info);
 }
 

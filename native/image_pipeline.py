@@ -24,7 +24,7 @@ except Exception:
 
 def get_app_data_dir() -> Path:
     base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-    root = base / "DropMate"
+    root = base / "CtrlMate"
     root.mkdir(parents=True, exist_ok=True)
     return root
 
