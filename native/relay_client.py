@@ -51,10 +51,10 @@ class RelayClient:
         if not self.enabled:
             self.connected = False
             self.last_error = None
-            self._emit_status()
             if self._task and not self._task.done():
                 self._task.cancel()
-                self._task = None
+            self._task = None
+            self._emit_status()
             return
 
         if changed or not self._task or self._task.done():
@@ -206,8 +206,12 @@ class RelayClient:
                     headers=self._headers(),
                     proxy=proxy,
                 ) as resp:
+                    if not self.enabled:
+                        break
                     if resp.status == 200:
                         data = await resp.json()
+                        if not self.enabled:
+                            break
                         if not self.connected:
                             self.connected = True
                             self.last_error = None
@@ -217,6 +221,8 @@ class RelayClient:
 
                         items = data.get("items") or []
                         for entry in items:
+                            if not self.enabled:
+                                break
                             await self._process_relay_entry(sess, entry, proxy)
                     elif resp.status == 401:
                         self.connected = False
@@ -231,6 +237,8 @@ class RelayClient:
             except asyncio.CancelledError:
                 break
             except Exception as exc:
+                if not self.enabled:
+                    break
                 self.connected = False
                 self.last_error = str(exc)
                 self._emit_status()

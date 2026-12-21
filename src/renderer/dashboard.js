@@ -101,21 +101,21 @@ function renderStatus(st) {
 function renderRelayBadges(rs) {
   const topBadge = $('relayBadge');
   const detailBadge = $('relayDetailBadge');
-  if (rs && rs.connected) {
-    topBadge.className = 'status-pill relay';
-    topBadge.textContent = '● 5G中继在线';
-    detailBadge.className = 'status-pill online';
-    detailBadge.textContent = '● 已连接';
-  } else if (rs && rs.enabled) {
-    topBadge.className = 'status-pill warn';
-    topBadge.textContent = '5G中继重连中';
-    detailBadge.className = 'status-pill warn';
-    detailBadge.textContent = rs.lastError ? `异常: ${rs.lastError}` : '连接中...';
-  } else {
+  if (!rs || !rs.enabled) {
     topBadge.className = 'status-pill';
     topBadge.textContent = '5G中继未开';
     detailBadge.className = 'status-pill';
     detailBadge.textContent = '未启用';
+  } else if (rs.connected) {
+    topBadge.className = 'status-pill relay';
+    topBadge.textContent = '● 5G中继在线';
+    detailBadge.className = 'status-pill online';
+    detailBadge.textContent = '● 已连接';
+  } else {
+    topBadge.className = 'status-pill warn';
+    topBadge.textContent = '5G中继重连中';
+    detailBadge.className = 'status-pill warn';
+    detailBadge.textContent = rs.lastError ? `异常: ${rs.lastError}` : '连接中...';
   }
 }
 
@@ -397,6 +397,36 @@ $('clearHistoryBtn').onclick = async () => {
 };
 
 // Relay actions
+$('relayEnabledToggle').onchange = async (e) => {
+  const enabled = Boolean(e.target.checked);
+  const relayUrl = $('relayUrlInput').value.trim();
+  const relayToken = $('relayTokenInput').value.trim();
+
+  if (enabled && !relayUrl) {
+    e.target.checked = false;
+    showToast('请先填写 Cloudflare Worker 中继地址');
+    return;
+  }
+
+  // Optimistically reflect disabled state immediately so UI never lingers on "重连中"
+  if (!enabled) {
+    renderRelayBadges({ enabled: false, connected: false, lastError: null });
+  }
+
+  try {
+    const st = await window.ctrlmateAPI.saveBridgeConfig({
+      relayEnabled: enabled,
+      relayUrl,
+      relayToken,
+    });
+    renderStatus(st);
+    showToast(enabled ? '✓ 已开启跨网中继' : '已关闭跨网中继');
+  } catch (err) {
+    e.target.checked = !enabled;
+    showToast(`操作失败: ${err.message}`);
+  }
+};
+
 $('saveRelayBtn').onclick = async () => {
   try {
     const st = await window.ctrlmateAPI.saveBridgeConfig({

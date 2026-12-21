@@ -321,6 +321,7 @@ function setupBridge() {
   bridge.on('relay_status', (st) => {
     if (latestState) {
       latestState.relayStatus = st;
+      latestState.relayEnabled = Boolean(st && st.enabled);
     }
     updateTrayMenu();
     broadcast('ctrlmate:relayStatus', st);
