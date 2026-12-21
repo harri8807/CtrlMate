@@ -1,6 +1,14 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('dropmateAPI', {
+  getPathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return (file && file.path) || '';
+    }
+  },
+  pickImageFiles: () => ipcRenderer.invoke('app:pickImageFiles'),
   getStatus: () => ipcRenderer.invoke('bridge:getStatus'),
   getPairingInfo: () => ipcRenderer.invoke('bridge:getPairingInfo'),
   saveBridgeConfig: (patch) => ipcRenderer.invoke('bridge:setConfig', patch),

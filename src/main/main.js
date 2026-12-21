@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, nativeImage, globalShortcut, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { NativeBridge } = require('./bridge');
@@ -392,6 +392,17 @@ function setupIPC() {
     if (dirPath && fs.existsSync(dirPath)) {
       shell.openPath(dirPath);
     }
+  });
+  ipcMain.handle('app:pickImageFiles', async () => {
+    const res = await dialog.showOpenDialog(dashboardWin || undefined, {
+      title: '选择要发送到 iPhone 的图片',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        { name: '图片文件', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'heic', 'heif', 'gif'] },
+      ],
+    });
+    if (res.canceled) return [];
+    return res.filePaths || [];
   });
   ipcMain.handle('app:openWizard', () => createWizardWindow());
   ipcMain.handle('app:openDashboard', () => createDashboardWindow());

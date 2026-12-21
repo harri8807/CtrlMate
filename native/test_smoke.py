@@ -124,6 +124,30 @@ async def run_tests():
                 assert d["item"]["width"] == 320
                 assert d["item"]["height"] == 200
 
+            # PC -> iPhone image flow: stage PC image, then verify /api/pull, /api/file/{id}, and /api/sync?raw=1 returns PNG!
+            staged_path = Path(tmp) / "pc_send_demo.png"
+            staged_path.write_bytes(pbuf.getvalue())
+            info_pc = image_pipeline.process_image_bytes(staged_path.read_bytes(), staged_path.name, cache_dir=svc.cache_dir)
+            svc.latest_pc_item = {"id": info_pc["id"], "kind": "image", "hash": info_pc["sha256"], "ts": 123456.0, **info_pc}
+            svc.last_synced_hash = ""
+
+            async with sess.get(f"{base}/api/pull?token=test_secret_token_abc") as r:
+                assert r.status == 200
+                d = await r.json()
+                assert d["item"]["kind"] == "image"
+                img_id = d["item"]["id"]
+
+            async with sess.get(f"{base}/api/file/{img_id}?token=test_secret_token_abc") as r:
+                assert r.status == 200
+                raw_img = await r.read()
+                assert raw_img.startswith(b"\x89PNG")
+
+            async with sess.post(f"{base}/api/sync?raw=1&token=test_secret_token_abc", data=b"some old phone text") as r:
+                assert r.status == 200
+                assert "image/png" in (r.headers.get("Content-Type") or "")
+                synced_png = await r.read()
+                assert synced_png.startswith(b"\x89PNG")
+
         await svc.lan.stop()
     print("      OK: all LAN HTTP endpoints verified!")
 

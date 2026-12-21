@@ -139,7 +139,7 @@ def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: st
   </div>
 
   <div class="card">
-    <div class="card-title">💻 电脑最新剪贴板</div>
+    <div class="card-title">💻 电脑发来的内容（实时自动同步）</div>
     <div class="pc-box" id="pcClipBox">正在读取电脑剪贴板...</div>
     <div class="btn-row">
       <button class="btn btn-secondary" id="refreshPcBtn">刷新</button>
@@ -158,35 +158,58 @@ def render_mobile_html(device_name: str, token: str, lan_url: str, relay_url: st
 <script>
 const TOKEN = "{safe_token}";
 const CFG = {{ lanUrl: "{safe_lan}", relayUrl: "{safe_relay}", token: TOKEN }};
-let latestPcText = "";
+let latestPcItem = null;
+let lastSeenItemKey = "";
 
 function showToast(msg) {{
   const el = document.getElementById("toast");
   el.textContent = msg;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 2200);
+  setTimeout(() => el.classList.remove("show"), 2400);
 }}
 
-async function refreshPcClipboard() {{
+function renderPcItem(item, isLivePush) {{
   const box = document.getElementById("pcClipBox");
+  const actionBtn = document.getElementById("copyPcBtn");
+  latestPcItem = item || null;
+  if (!item) {{
+    box.textContent = "电脑剪贴板暂无内容（在电脑拖入图片或按 Ctrl+C 会自动显示在这里）";
+    actionBtn.textContent = "复制到 iPhone";
+    return;
+  }}
+  if (item.kind === "text") {{
+    box.textContent = item.text || "";
+    actionBtn.textContent = "复制文字到 iPhone";
+    if (isLivePush) showToast("✨ 收到电脑新文本");
+  }} else if (item.kind === "image") {{
+    const imgUrl = "/api/file/" + encodeURIComponent(item.id) + "?token=" + encodeURIComponent(TOKEN) + "&t=" + encodeURIComponent(item.ts || Date.now());
+    box.innerHTML =
+      '<div style="font-size:12.5px;color:var(--sub);margin-bottom:4px;">收到电脑图片（点下方按钮保存/分享，或长按图片存储）：</div>' +
+      '<img class="pc-img" src="' + imgUrl + '" alt="PC Image" />';
+    actionBtn.textContent = "保存 / 分享图片";
+    if (isLivePush) showToast("✨ 收到电脑新图片！");
+  }}
+}}
+
+async function refreshPcClipboard(silent = false) {{
+  const pill = document.getElementById("connPill");
   try {{
-    const res = await fetch("/api/pull?token=" + encodeURIComponent(TOKEN));
+    const res = await fetch("/api/pull?token=" + encodeURIComponent(TOKEN), {{ cache: "no-store" }});
     const data = await res.json();
-    if (!data.ok || !data.item) {{
-      latestPcText = "";
-      box.textContent = "电脑剪贴板暂无内容";
-      return;
-    }}
-    const item = data.item;
-    if (item.kind === "text") {{
-      latestPcText = item.text || "";
-      box.textContent = latestPcText;
-    }} else if (item.kind === "image") {{
-      latestPcText = "";
-      box.innerHTML = '<div>电脑最新截图 / 图片（长按图片可存储到相册）：</div><img class="pc-img" src="/api/file/' + encodeURIComponent(item.id) + '?token=' + encodeURIComponent(TOKEN) + '" />';
+    if (pill) pill.innerHTML = '<span class="dot"></span>已连接局域网';
+    if (!data.ok) return;
+    const item = data.item || null;
+    const key = item ? `${{item.id || ""}}_${{item.hash || ""}}_${{item.ts || ""}}` : "empty";
+    if (key !== lastSeenItemKey) {{
+      const isLivePush = Boolean(lastSeenItemKey && item);
+      lastSeenItemKey = key;
+      renderPcItem(item, isLivePush);
     }}
   }} catch (err) {{
-    box.textContent = "读取失败：" + err.message;
+    if (!silent) {{
+      document.getElementById("pcClipBox").textContent = "读取失败：" + err.message;
+    }}
+    if (pill) pill.innerHTML = '<span class="dot" style="background:var(--orange)"></span>等待重连...';
   }}
 }}
 
@@ -226,11 +249,34 @@ document.getElementById("pasteSendBtn").onclick = async () => {{
   }}
 }};
 
-document.getElementById("refreshPcBtn").onclick = () => {{ refreshPcClipboard(); showToast("已刷新"); }};
+document.getElementById("refreshPcBtn").onclick = () => {{ lastSeenItemKey = ""; refreshPcClipboard(false); showToast("已刷新"); }};
 document.getElementById("copyPcBtn").onclick = async () => {{
-  if (!latestPcText) {{ showToast("请长按上方图片存储，或先在电脑复制文字"); return; }}
+  if (!latestPcItem) {{ showToast("电脑端暂无内容"); return; }}
+  if (latestPcItem.kind === "image") {{
+    const imgUrl = "/api/file/" + encodeURIComponent(latestPcItem.id) + "?token=" + encodeURIComponent(TOKEN);
+    try {{
+      const resp = await fetch(imgUrl);
+      const blob = await resp.blob();
+      const file = new File([blob], latestPcItem.filename || "DropMate.png", {{ type: blob.type || "image/png" }});
+      if (navigator.canShare && navigator.canShare({{ files: [file] }})) {{
+        await navigator.share({{ files: [file], title: "DropMate 图片" }});
+        return;
+      }}
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = latestPcItem.filename || "DropMate.png";
+      a.click();
+      showToast("✓ 已开始下载图片");
+    }} catch (err) {{
+      if (err && err.name === "AbortError") return;
+      showToast("请直接长按上方图片选择「存储到照片」");
+    }}
+    return;
+  }}
+  const txt = latestPcItem.text || "";
+  if (!txt) {{ showToast("暂无文本可复制"); return; }}
   try {{
-    await navigator.clipboard.writeText(latestPcText);
+    await navigator.clipboard.writeText(txt);
     showToast("✓ 已复制到 iPhone 剪贴板");
   }} catch {{
     showToast("复制受限，请长按上方文字选择拷贝");
@@ -274,7 +320,10 @@ document.getElementById("copyCfgBtn").onclick = async () => {{
   }}
 }};
 
-refreshPcClipboard();
+refreshPcClipboard(false);
+setInterval(() => {{
+  if (!document.hidden) refreshPcClipboard(true);
+}}, 1500);
 </script>
 </body>
 </html>

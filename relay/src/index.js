@@ -95,7 +95,7 @@ function renderMobileRelayHtml(token) {
     <button class="btn btn-primary" id="sendBtn">发送到电脑</button>
   </div>
   <div class="card">
-    <div class="title">💻 电脑最新剪贴板</div>
+    <div class="title">💻 电脑发来的内容（实时自动同步）</div>
     <div class="pc-box" id="pcBox">正在拉取...</div>
     <div class="btn-row">
       <button class="btn btn-secondary" id="refBtn">刷新</button>
@@ -105,15 +105,26 @@ function renderMobileRelayHtml(token) {
   <div class="toast" id="toast"></div>
 <script>
 const TOKEN = "${safeTok}";
-let latestText = "";
+let latestItem = null;
+let lastKey = "";
 function toast(m){ const e=document.getElementById("toast"); e.textContent=m; e.classList.add("show"); setTimeout(()=>e.classList.remove("show"),2200); }
-async function pull(){
-  const box = document.getElementById("pcBox");
-  const r = await fetch("/api/pull?token="+encodeURIComponent(TOKEN));
-  const d = await r.json();
-  if(!d.ok || !d.item){ latestText=""; box.textContent="暂无最近 10 分钟内的电脑剪贴板"; return; }
-  if(d.item.kind==="text"){ latestText=d.item.text||""; box.textContent=latestText; }
-  else { latestText=""; box.innerHTML='<div>电脑截图（长按保存）：</div><img class="pc-img" src="/api/pull?raw=image&token='+encodeURIComponent(TOKEN)+'" />'; }
+async function pull(silent){
+  try {
+    const box = document.getElementById("pcBox");
+    const btn = document.getElementById("copyBtn");
+    const r = await fetch("/api/pull?token="+encodeURIComponent(TOKEN), { cache:"no-store" });
+    const d = await r.json();
+    if(!d.ok) return;
+    const item = d.item || null;
+    const key = item ? (item.kind+"_"+(item.hash||"")+"_"+(item.ts||"")) : "empty";
+    if(key === lastKey) return;
+    const isLive = Boolean(lastKey && item);
+    lastKey = key;
+    latestItem = item;
+    if(!item){ box.textContent="暂无最近 10 分钟内的电脑内容"; btn.textContent="复制到 iPhone"; return; }
+    if(item.kind==="text"){ box.textContent=item.text||""; btn.textContent="复制文字到 iPhone"; if(isLive) toast("✨ 收到电脑新文本"); }
+    else { box.innerHTML='<div>电脑图片（点下方保存/分享，或长按存储）：</div><img class="pc-img" src="/api/pull?raw=image&token='+encodeURIComponent(TOKEN)+'&t='+(item.ts||Date.now())+'" />'; btn.textContent="保存 / 分享图片"; if(isLive) toast("✨ 收到电脑新图片！"); }
+  } catch(e) { if(!silent) toast("拉取失败"); }
 }
 document.getElementById("sendBtn").onclick = async () => {
   const text = document.getElementById("txt").value.trim();
@@ -137,12 +148,23 @@ document.getElementById("photo").onchange = async (e) => {
   toast("✓ 已发送 "+ok+" 张图片到电脑");
   e.target.value="";
 };
-document.getElementById("refBtn").onclick = () => { pull(); toast("已刷新"); };
+document.getElementById("refBtn").onclick = () => { lastKey=""; pull(false); toast("已刷新"); };
 document.getElementById("copyBtn").onclick = async () => {
-  if(!latestText) return toast("请长按图片保存，或先在电脑复制文字");
-  try { await navigator.clipboard.writeText(latestText); toast("✓ 已复制到 iPhone"); } catch { toast("请长按文字手动拷贝"); }
+  if(!latestItem) return toast("电脑端暂无内容");
+  if(latestItem.kind==="image"){
+    try {
+      const resp = await fetch("/api/pull?raw=image&token="+encodeURIComponent(TOKEN));
+      const blob = await resp.blob();
+      const file = new File([blob], latestItem.filename||"DropMate.png", { type: blob.type||"image/png" });
+      if(navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title:"DropMate 图片" }); return; }
+      const a = document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=latestItem.filename||"DropMate.png"; a.click();
+    } catch(e){ if(!e || e.name!=="AbortError") toast("请长按上方图片存储到照片"); }
+    return;
+  }
+  try { await navigator.clipboard.writeText(latestItem.text||""); toast("✓ 已复制到 iPhone"); } catch { toast("请长按文字手动拷贝"); }
 };
-pull();
+pull(false);
+setInterval(() => { if(!document.hidden) pull(true); }, 2000);
 </script>
 </body>
 </html>`;
@@ -299,6 +321,16 @@ export default {
       const pcHash = pcItem ? pcItem.hash || '' : '';
       const rawOut = url.searchParams.get('raw') === '1';
 
+      // Prioritize pulling a brand-new PC image to iPhone
+      if (pcItem && pcItem.kind === 'image' && pcHash && pcHash !== lastHash) {
+        await kv.put('sync:last_hash', pcHash, { expirationTtl: TTL_SEC });
+        if (rawOut) {
+          const buf = await kv.get('pc:image', 'arrayBuffer');
+          if (buf) return new Response(buf, { headers: { 'Content-Type': 'image/png' } });
+        }
+        return json({ ok: true, action: 'pulled', kind: 'image', item: pcItem });
+      }
+
       if (clean && phoneHash !== lastHash && phoneHash !== pcHash) {
         const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
         await kv.put(
@@ -317,6 +349,15 @@ export default {
         return rawOut
           ? new Response(pcItem.text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
           : json({ ok: true, action: 'pulled', text: pcItem.text });
+      }
+
+      if (pcItem && pcItem.kind === 'image') {
+        await kv.put('sync:last_hash', pcHash, { expirationTtl: TTL_SEC });
+        if (rawOut) {
+          const buf = await kv.get('pc:image', 'arrayBuffer');
+          if (buf) return new Response(buf, { headers: { 'Content-Type': 'image/png' } });
+        }
+        return json({ ok: true, action: 'pulled', kind: 'image', item: pcItem });
       }
 
       return rawOut

@@ -172,6 +172,7 @@ function renderHistory() {
                 <div class="hist-sub">${item.width || 0} × ${item.height || 0} · ${formatBytes(item.sizeBytes)}</div>
                 <div class="hist-actions">
                   <button class="btn-chip green" data-act="copy" data-id="${escapeHtml(item.id)}">复制图片</button>
+                  <button class="btn-chip" data-act="push-phone" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(191,90,242,0.18); color: var(--apple-purple);">发给手机</button>
                   <button class="btn-chip" data-act="ocr" data-id="${escapeHtml(item.id)}" data-path="${escapeHtml(item.filePath || '')}">提取文字</button>
                   <button class="btn-chip" data-act="reveal" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(128,128,136,0.16); color: var(--text-secondary);">目录</button>
                 </div>
@@ -234,6 +235,12 @@ $('historyList').addEventListener('click', async (e) => {
       await window.dropmateAPI.openExternal(btn.getAttribute('data-val') || '');
     } else if (act === 'reveal') {
       await window.dropmateAPI.showInFolder(btn.getAttribute('data-path') || '');
+    } else if (act === 'push-phone') {
+      const fp = btn.getAttribute('data-path') || '';
+      if (fp) {
+        await window.dropmateAPI.stagePcFile(fp);
+        showToast('✓ 已推给手机！扫码页将自动弹出，或点快捷指令直接粘贴');
+      }
     } else if (act === 'ocr') {
       const orig = btn.textContent;
       btn.textContent = '识别中...';
@@ -272,8 +279,38 @@ document.querySelectorAll('.seg-btn').forEach((btn) => {
   });
 });
 
-// Drag & Drop PC files into DropMate -> stage for iPhone
+async function stageFilesToPhone(filePaths) {
+  const valid = (filePaths || []).filter(Boolean);
+  if (!valid.length) return;
+  let staged = 0;
+  let lastErr = '';
+  for (const fp of valid) {
+    try {
+      await window.dropmateAPI.stagePcFile(fp);
+      staged++;
+    } catch (err) {
+      lastErr = err.message || String(err);
+    }
+  }
+  if (staged > 0) {
+    showToast(`✓ 已发送 ${staged} 张图片！手机扫码页会自动刷新，或点快捷指令直接粘贴`);
+  } else {
+    showToast(`发送失败：${lastErr || '不支持的图片格式或路径无效'}`);
+  }
+}
+
+// Drag & Drop or Click PC files into DropMate -> stage for iPhone
 const dropzone = $('pcDropzone');
+dropzone.addEventListener('click', async () => {
+  try {
+    const paths = await window.dropmateAPI.pickImageFiles();
+    if (paths && paths.length) {
+      await stageFilesToPhone(paths);
+    }
+  } catch (err) {
+    showToast(`选择图片失败: ${err.message}`);
+  }
+});
 ['dragenter', 'dragover'].forEach((evt) => {
   dropzone.addEventListener(evt, (e) => {
     e.preventDefault();
@@ -289,18 +326,12 @@ const dropzone = $('pcDropzone');
 dropzone.addEventListener('drop', async (e) => {
   const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
   if (!files.length) return;
-  let staged = 0;
-  for (const f of files) {
-    if (f.path) {
-      try {
-        await window.dropmateAPI.stagePcFile(f.path);
-        staged++;
-      } catch {}
-    }
+  const paths = files.map((f) => window.dropmateAPI.getPathForFile(f)).filter(Boolean);
+  if (!paths.length) {
+    showToast('未能读取拖入文件路径，请尝试点击此区域选择图片');
+    return;
   }
-  if (staged > 0) {
-    showToast(`✓ 已推送 ${staged} 张图片，iPhone 现在可立即拉取`);
-  }
+  await stageFilesToPhone(paths);
 });
 
 // Window & Hero buttons

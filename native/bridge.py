@@ -427,6 +427,19 @@ class BridgeService:
             }
 
         # Smart AUTO decision
+        # If PC just staged/copied a brand-new image (not yet pulled by phone), prioritize pulling the PC image!
+        if pc_item and pc_item.get("kind") == "image" and pc_hash and pc_hash != self.last_synced_hash:
+            self.last_synced_hash = pc_hash
+            return {
+                "ok": True,
+                "action": "pulled",
+                "kind": "image",
+                "filePath": pc_item.get("filePath"),
+                "filename": pc_item.get("filename"),
+                "message": "已拉取电脑图片到 iPhone 剪贴板",
+                "item": pc_item,
+            }
+
         if clean_phone and phone_hash != self.last_synced_hash and phone_hash != pc_hash:
             item = await self.handle_incoming_text(clean_phone, channel)
             return {
@@ -446,6 +459,18 @@ class BridgeService:
                 "kind": "text",
                 "text": pc_item["text"],
                 "message": "已复制电脑剪贴板到 iPhone",
+                "item": pc_item,
+            }
+
+        if pc_item and pc_item.get("kind") == "image" and pc_item.get("filePath"):
+            self.last_synced_hash = pc_hash
+            return {
+                "ok": True,
+                "action": "pulled",
+                "kind": "image",
+                "filePath": pc_item.get("filePath"),
+                "filename": pc_item.get("filename"),
+                "message": "已拉取电脑图片到 iPhone 剪贴板",
                 "item": pc_item,
             }
 
@@ -588,6 +613,9 @@ class BridgeService:
                     **info,
                 }
                 self.latest_pc_item = item
+                # Ensure next iPhone smart sync immediately pulls this newly staged PC image
+                if self.last_synced_hash == item["hash"]:
+                    self.last_synced_hash = ""
                 self._prepend_history(item)
                 if self.relay.enabled:
                     png_bytes = Path(info["filePath"]).read_bytes()

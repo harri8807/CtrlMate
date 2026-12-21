@@ -196,8 +196,13 @@ class LanServer:
 
         result = await self._on_smart_sync(text, mode, "lan")
         if (request.query.get("raw") or "") == "1":
-            if result.get("action") == "pulled" and result.get("text"):
-                return web.Response(text=result["text"], content_type="text/plain", charset="utf-8")
+            if result.get("action") == "pulled":
+                if result.get("kind") == "image" and result.get("filePath"):
+                    p = Path(result["filePath"])
+                    if p.exists():
+                        return web.FileResponse(p)
+                if result.get("text"):
+                    return web.Response(text=result["text"], content_type="text/plain", charset="utf-8")
             return web.Response(text="", content_type="text/plain", charset="utf-8")
         return web.json_response(result)
 

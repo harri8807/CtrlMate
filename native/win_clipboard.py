@@ -119,19 +119,7 @@ class ClipboardController:
             if not _open_clipboard_retry():
                 return None
             try:
-                # 1. Unicode text
-                if win32clipboard.IsClipboardFormatAvailable(win32con.CF_UNICODETEXT):
-                    text = win32clipboard.GetClipboardData(win32con.CF_UNICODETEXT)
-                    if isinstance(text, str) and text.strip():
-                        digest = sha256_text(text)
-                        return {
-                            "kind": "text",
-                            "text": text,
-                            "hash": digest,
-                            "ts": time.time(),
-                        }
-
-                # 2. Raw PNG format if present
+                # 1. Raw PNG format if present (prefer image when apps set both PNG + text path)
                 if win32clipboard.IsClipboardFormatAvailable(CF_PNG):
                     png_bytes = win32clipboard.GetClipboardData(CF_PNG)
                     if isinstance(png_bytes, (bytes, bytearray)) and len(png_bytes) > 32:
@@ -144,7 +132,7 @@ class ClipboardController:
                             "ts": time.time(),
                         }
 
-                # 3. Single copied image file in Explorer (CF_HDROP)
+                # 2. Single copied image file in Explorer / WeChat (CF_HDROP)
                 if win32clipboard.IsClipboardFormatAvailable(win32con.CF_HDROP):
                     files = win32clipboard.GetClipboardData(win32con.CF_HDROP)
                     if isinstance(files, tuple) and len(files) == 1:
@@ -158,6 +146,18 @@ class ClipboardController:
                                 "hash": hashlib.sha256(raw).hexdigest(),
                                 "ts": time.time(),
                             }
+
+                # 3. Unicode text
+                if win32clipboard.IsClipboardFormatAvailable(win32con.CF_UNICODETEXT):
+                    text = win32clipboard.GetClipboardData(win32con.CF_UNICODETEXT)
+                    if isinstance(text, str) and text.strip():
+                        digest = sha256_text(text)
+                        return {
+                            "kind": "text",
+                            "text": text,
+                            "hash": digest,
+                            "ts": time.time(),
+                        }
             except Exception:
                 return None
             finally:
