@@ -22,18 +22,20 @@
 
 ---
 
-## 二、拿到 Partner Center 身份后一键打包命令
+## 二、正式商店提审一键打包命令
 
-在 [Microsoft Partner Center](https://partner.microsoft.com/dashboard) 创建并预留应用名称 **CtrlMate** 后，进入 **产品管理 → 产品标识（Product Identity）**，复制其中的 `Package/Identity/Name`、`Package/Identity/Publisher` 和 `Package/Properties/PublisherDisplayName`，在仓库根目录执行：
+已将 Partner Center 正式产品标识（Store ID: `9N0Z56B581CJ`）写入默认参数：
+- `Package/Identity/Name`：`omesut.CtrlMate`
+- `Package/Identity/Publisher`：`CN=C72DA69F-7A32-466C-91B1-41402EC38FEF`
+- `Package/Properties/PublisherDisplayName`：`o_mesut`
+
+在仓库根目录直接执行即可打包正式提审包：
 
 ```powershell
-.\scripts\build-msix.ps1 `
-  -PackageName "<填入 Partner Center 的 Package/Identity/Name>" `
-  -Publisher "<填入 Partner Center 的 Package/Identity/Publisher>" `
-  -PublisherDisplayName "<填入 Partner Center 的 PublisherDisplayName>" `
-  -Version "0.2.0.0" `
-  -RebuildApp
+.\scripts\build-msix.ps1 -RebuildApp
 ```
+
+（若不需重新编译 Rust 二进制，直接 `.\scripts\build-msix.ps1` 即可。）
 
 执行完成后，将 `dist-store\CtrlMate_0.2.0.0_x64.msix` 直接上传至 Partner Center 即可（**无需自行购买代码签名证书**，微软商店审核通过后自动签名分发）。
 

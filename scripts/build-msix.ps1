@@ -20,8 +20,8 @@
     -RebuildApp
 #>
 param(
-  [string]$PackageName = "o-mesut.CtrlMate",
-  [string]$Publisher = "CN=o_mesut",
+  [string]$PackageName = "omesut.CtrlMate",
+  [string]$Publisher = "CN=C72DA69F-7A32-466C-91B1-41402EC38FEF",
   [string]$PublisherDisplayName = "o_mesut",
   [string]$Version = "",
   [switch]$RebuildApp,
