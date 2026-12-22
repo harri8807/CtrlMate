@@ -2,7 +2,7 @@
 
 **iPhone × Windows 零 App 轻量局域网剪贴板与传图伴侣**（PodMate 姊妹产品）
 
-> **Author**: [o_mesut](https://x.com/o_mesut_) · **License**: MIT · **Version**: `v0.2.0` · [English](./README.md) · [下载最新版](https://github.com/harri8807/CtrlMate/releases)
+> **Author**: [o_mesut](https://x.com/o_mesut_) · **License**: MIT · **Version**: `v0.3.0` · [English](./README.md) · [下载最新版](https://github.com/harri8807/CtrlMate/releases)
 
 ![CtrlMate 演示：iPhone 传图直达 Windows Ctrl+V 与离线 OCR](./docs/demo.gif)
 

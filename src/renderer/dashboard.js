@@ -63,7 +63,7 @@ function escapeHtml(str) {
 }
 
 function applyVersionDisplay(ver, author) {
-  const v = ver || appSettings.appVersion || (bridgeState && bridgeState.version) || '0.2.0';
+  const v = ver || appSettings.appVersion || (bridgeState && bridgeState.version) || '0.3.0';
   const a = author || appSettings.author || 'o_mesut';
   $('versionPill').textContent = `v${v}`;
   $('aboutVersion').textContent = `v${v}`;
@@ -449,7 +449,7 @@ function applyAboutAndSettings(s) {
   $('launchAtStartupToggle').checked = Boolean(s.launchAtStartup);
   $('autoCheckUpdateToggle').checked = s.autoCheckUpdate !== false;
 
-  const ver = s.appVersion || (bridgeState && bridgeState.version) || '0.2.0';
+  const ver = s.appVersion || (bridgeState && bridgeState.version) || '0.3.0';
   const author = s.author || 'o_mesut';
   const authorUrl = s.authorUrl || 'https://x.com/o_mesut_';
 

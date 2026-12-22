@@ -1,6 +1,6 @@
 [package]
 name = "ctrlmate"
-version = "0.2.0"
+version = "0.3.0"
 description = "Ctrl+V, from your iPhone — seamless iPhone × Windows clipboard, photo & file transfer companion (zero iOS app required)."
 authors = ["o_mesut"]
 license = "MIT"

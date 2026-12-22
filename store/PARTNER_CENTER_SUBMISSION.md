@@ -37,7 +37,7 @@
 
 （若不需重新编译 Rust 二进制，直接 `.\scripts\build-msix.ps1` 即可。）
 
-执行完成后，将 `dist-store\CtrlMate_0.2.0.0_x64.msix` 直接上传至 Partner Center 即可（**无需自行购买代码签名证书**，微软商店审核通过后自动签名分发）。
+执行完成后，将 `dist-store\CtrlMate_0.3.0.0_x64.msix` 直接上传至 Partner Center 即可（**无需自行购买代码签名证书**，微软商店审核通过后自动签名分发）。
 
 ### 本地自测 / 跑 WACK 认证检查（可选）
 ```powershell

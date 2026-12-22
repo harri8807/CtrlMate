@@ -101,6 +101,22 @@ jobs:
           Copy-Item "src-tauri/target/release/ctrlmate.exe" "dist/CtrlMate-Portable-$ver.exe" -Force
           Get-ChildItem dist | Select-Object Name, @{N="MB";E={[math]::Round($_.Length/1MB, 2)}}
 
+      - name: Build unsigned Microsoft Store MSIX package (Workflow Artifact only)
+        shell: pwsh
+        run: |
+          $ver = $env:GITHUB_REF_NAME.TrimStart('v')
+          $parts = $ver.Split('.')
+          while ($parts.Count -lt 4) { $parts += '0' }
+          $msixVer = ($parts[0..3] -join '.')
+          .\scripts\build-msix.ps1 -Version $msixVer
+
+      - name: Upload Microsoft Store MSIX Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CtrlMate-Store-MSIX-${{ github.ref_name }}
+          path: dist-store/CtrlMate_*_x64.msix
+          retention-days: 90
+
       - name: Remove previous release for this tag if overwriting
         shell: pwsh
         env:
