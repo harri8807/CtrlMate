@@ -13,7 +13,9 @@
 | 全套 MSIX 磁贴图标 | `store/msix/Assets/` | 含 StoreLogo / 44 / 150 / 310x150 / LargeTile / SplashScreen 多倍图 |
 | 一键打包脚本 | `scripts/build-msix.ps1` | 自动调用 Windows SDK `makeappx.exe` 打出 `.msix` |
 | 商店 300×300 徽标 | `store/listing/StoreAppIcon-300x300.png` | 直接上传到 Partner Center 商店列表 |
-| 商店桌面截图（3 张） | `store/listing/screenshot-1-overview.png`<br>`store/listing/screenshot-2-heic-popup.png`<br>`store/listing/screenshot-3-offline-ocr.png` | 1366×768 真实 `v0.2.0` UI 截图，直接上传 |
+| 商店中文截图（3 张，zh-CN） | `store/listing/screenshot-1-overview.png`<br>`store/listing/screenshot-2-heic-popup.png`<br>`store/listing/screenshot-3-offline-ocr.png` | 1366×768 中文真实 UI 截图 |
+| 商店英文截图（3 张，en-US） | `store/listing/en/screenshot-1-overview.png`<br>`store/listing/en/screenshot-2-heic-popup.png`<br>`store/listing/en/screenshot-3-offline-ocr.png` | 1366×768 英文真实 `v0.3.0` UI 截图 |
+| 英文演示动图 & 社交封面 | `docs/demo-en.gif`<br>`docs/social-preview.png` | 英文实机 UI 动图与 1280×640 GitHub / X 预览封面 |
 
 **代码层商店合规适配已完成：**
 - 自动识别 MSIX 运行环境（Win32 `GetCurrentPackageFullName` + `WindowsApps` 路径双检测）
@@ -115,4 +117,38 @@
    - Launch CtrlMate. The main dashboard opens with the local LAN URL displayed (e.g., http://<local-ip>:38421).
    - Click "测试弹窗" (Test Popup) in the top card or "模拟收图" (Simulate Incoming Image) in the History tab to immediately verify the floating preview window, clipboard copy, and one-click offline OCR ("提取文字").
    - You may also click "配对 iPhone" to view the QR code and open the displayed LAN URL directly in any browser on the same PC or same Wi-Fi network to test real text/image/file transfers.
+```
+
+---
+
+## 六、英文社区宣发模板（X / Reddit / Hacker News / Product Hunt）
+
+### X (Twitter) 发布文案（配 `docs/demo-en.gif` 或 `docs/social-preview.png`）
+```text
+Built CtrlMate v0.3.0 — Ctrl+V on Windows, straight from your iPhone (zero iOS app required).
+
+• 3.1 MB Tauri 2 + Rust installer (~24 MB RAM)
+• Scan QR in Safari → send photos/files over private LAN
+• Auto HEIC → lossless PNG + EXIF fix right into Ctrl+V
+• Frosted floating popup with native drag-out & offline Windows WinRT OCR
+• Bilingual EN/ZH UI (auto follows system language)
+
+Free & MIT open source 👇
+https://imhsh.com/ctrlmate/
+https://github.com/harri8807/CtrlMate
+```
+
+### Reddit (`r/windows` / `r/iphone` / `r/opensource`)
+- **Title**: `I built CtrlMate (3.1 MB Rust + Tauri 2): send iPhone photos & clipboard straight to Windows Ctrl+V with zero iOS app`
+- **Body**:
+  > If you use an iPhone alongside a Windows PC, sending a quick screenshot or whiteboard photo usually means emailing yourself or compressing it through a chat app.
+  >
+  > I built **CtrlMate** (free & MIT open-source) to make it feel native:
+  > - **No iOS app install** — scan a QR code in iPhone Safari (or use Apple Shortcuts) over your local Wi-Fi.
+  > - **Auto HEIC → PNG** — pure-Rust decoder fixes rotation and puts the photo directly in your Windows clipboard (`Ctrl+V` anywhere).
+  > - **Offline WinRT OCR & Drag-Out** — frosted bottom-right popup lets you drag files straight into Figma/PPT/chat or extract text completely offline.
+  > - **Tiny footprint** — 3.1 MB installer, ~24 MB RAM, 100% LAN-only with zero cloud uploads.
+  >
+  > Landing page & live demo: https://imhsh.com/ctrlmate/
+  > Source & Releases: https://github.com/harri8807/CtrlMate
 ```

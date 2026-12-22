@@ -8,7 +8,7 @@
 
 [简体中文](./README.zh-CN.md) · [Download](#download) · [iOS Shortcuts guide](./docs/IOS_SHORTCUTS_GUIDE.md)
 
-![CtrlMate Demo — iPhone screenshot to Windows Ctrl+V and offline OCR](./docs/demo.gif)
+![CtrlMate Demo — iPhone screenshot to Windows Ctrl+V and offline OCR](./docs/demo-en.gif)
 
 CtrlMate is a lightweight **Tauri 2 + Rust** Apple-style frosted-glass desktop companion (**~3.1 MB installer / ~8.3 MB single-file portable**, zero Chromium or Python bundled) for people who carry an **iPhone and a Windows PC**. Your phone needs **no app install** — a native iOS Shortcut plus a built-in mobile web page over local Wi-Fi is all it takes. Send a screenshot or photo from your iPhone and it lands directly in the Windows clipboard, ready to paste with `Ctrl+V` into WeChat, Feishu, PowerPoint, Figma, or your browser.
 
@@ -24,6 +24,7 @@ It is the sister app of [PodMate](https://github.com/harri8807/airpods-win-clien
 - **Verification-code & link chips** — Codes and URLs in received text are detected and highlighted for one-click copy or open.
 - **File transfer both ways over LAN** — Send arbitrary files between iPhone and PC over local Wi-Fi (single file up to 150 MB), with drag-out and `Ctrl+V` file paste support, including Chinese filenames.
 - **Zero-install pairing** — Scan a QR code to open the mobile web page as an instant fallback (supports iOS Add to Home Screen with native icon), or set up the Shortcuts once for the full one-tap experience.
+- **Bilingual EN / ZH interface** — Automatically follows your Windows & iPhone system language by default, with a one-click `EN / 中` toggle synced across desktop, popup, pairing wizard, system tray, and mobile web.
 
 ## How it works
 
