@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#download)
 [![iPhone](https://img.shields.io/badge/iPhone-No%20app%20needed-black.svg)](#how-it-works)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/omesut)
 
 [简体中文](./README.zh-CN.md) · [Download](#download) · [iOS Shortcuts guide](./docs/IOS_SHORTCUTS_GUIDE.md)
 
@@ -66,6 +67,14 @@ npm run dev
 # 3. Build Windows installer (.exe)
 npm run build:win
 ```
+
+## Support
+
+CtrlMate is free and open-source. If it saves you time every day, consider starring the repository or buying me a coffee ☕:
+
+<a href="https://buymeacoffee.com/omesut" target="_blank">
+  <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="44" />
+</a>
 
 ## License
 
