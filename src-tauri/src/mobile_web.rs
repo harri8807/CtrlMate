@@ -129,6 +129,11 @@ pub fn render_mobile_html(device_name: &str, token: &str, lan_url: &str) -> Stri
   }}
   .toast.show {{ opacity: 1; transform: translateX(-50%) translateY(0); }}
   .meta {{ font-size: 12px; color: var(--sub); line-height: 1.45; }}
+  .hdr-right {{ display: flex; align-items: center; gap: 6px; }}
+  .lang-pill {{
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+  }}
 </style>
 </head>
 <body>
@@ -140,18 +145,21 @@ pub fn render_mobile_html(device_name: &str, token: &str, lan_url: &str) -> Stri
         <div class="meta">{safe_device}</div>
       </div>
     </div>
-    <span class="pill" id="connPill"><span class="dot"></span>已连接局域网</span>
+    <div class="hdr-right">
+      <button class="lang-pill" id="mLangBtn" type="button">EN</button>
+      <span class="pill" id="connPill"><span class="dot"></span>已连接局域网</span>
+    </div>
   </div>
 
   <div class="card">
-    <div class="card-title">📸 传图 / 📎 传任意文件到电脑（自动进 Ctrl+V）</div>
+    <div class="card-title" id="tUploadTitle">📸 传图 / 📎 传任意文件到电脑（自动进 Ctrl+V）</div>
     <div class="btn-row">
       <label class="btn drop-btn">
-        📸 传照片 / 拍照
+        <span id="tBtnPhoto">📸 传照片 / 拍照</span>
         <input type="file" id="photoInput" accept="image/*" multiple />
       </label>
       <label class="btn drop-btn" style="border-color: var(--green); background: rgba(48,209,88,0.12); color: var(--green);">
-        📎 传任意文件
+        <span id="tBtnFile">📎 传任意文件</span>
         <input type="file" id="fileInput" multiple />
       </label>
     </div>
@@ -159,7 +167,7 @@ pub fn render_mobile_html(device_name: &str, token: &str, lan_url: &str) -> Stri
   </div>
 
   <div class="card">
-    <div class="card-title">✍️ 发文字到电脑剪贴板</div>
+    <div class="card-title" id="tTextTitle">✍️ 发文字到电脑剪贴板</div>
     <textarea id="textInput" placeholder="粘贴或输入文字、链接、验证码..."></textarea>
     <div class="btn-row">
       <button class="btn btn-secondary" id="pasteSendBtn">粘贴并发送</button>
@@ -168,7 +176,7 @@ pub fn render_mobile_html(device_name: &str, token: &str, lan_url: &str) -> Stri
   </div>
 
   <div class="card">
-    <div class="card-title">💻 电脑发来的内容（实时自动同步）</div>
+    <div class="card-title" id="tPcTitle">💻 电脑发来的内容（实时自动同步）</div>
     <div class="pc-box" id="pcClipBox">正在读取电脑剪贴板...</div>
     <div class="btn-row">
       <button class="btn btn-secondary" id="refreshPcBtn">刷新</button>
@@ -177,8 +185,8 @@ pub fn render_mobile_html(device_name: &str, token: &str, lan_url: &str) -> Stri
   </div>
 
   <div class="card">
-    <div class="card-title">⚡ 快捷指令配置参数（零 App 日常无感同步）</div>
-    <div class="meta">局域网地址：{safe_lan}</div>
+    <div class="card-title" id="tScTitle">⚡ 快捷指令配置参数（零 App 日常无感同步）</div>
+    <div class="meta" id="tLanMeta">局域网地址：{safe_lan}</div>
     <button class="btn btn-secondary" id="copyCfgBtn">复制快捷指令配置 JSON</button>
   </div>
 
@@ -189,6 +197,150 @@ const TOKEN = "{safe_token}";
 const CFG = {{ lanUrl: "{safe_lan}", token: TOKEN }};
 let latestPcItem = null;
 let lastSeenItemKey = "";
+let isOnline = true;
+
+const M_I18N = {{
+  zh: {{
+    toggle: "EN",
+    connected: "已连接局域网",
+    reconnecting: "等待重连...",
+    uploadTitle: "📸 传图 / 📎 传任意文件到电脑（自动进 Ctrl+V）",
+    btnPhoto: "📸 传照片 / 拍照",
+    btnFile: "📎 传任意文件",
+    uploadHint: "支持 HEIC 原图、PDF、Word、ZIP、视频等；传完后电脑自动弹窗并写入 Ctrl+V。",
+    textTitle: "✍️ 发文字到电脑剪贴板",
+    textPh: "粘贴或输入文字、链接、验证码...",
+    pasteSend: "粘贴并发送",
+    sendText: "发送到电脑",
+    pcTitle: "💻 电脑发来的内容（实时自动同步）",
+    pcEmpty: "电脑剪贴板暂无内容（在电脑拖入图片/文件或按 Ctrl+C 会自动显示在这里）",
+    refresh: "刷新",
+    copyToPhone: "复制到 iPhone",
+    copyTextPhone: "复制文字到 iPhone",
+    saveImg: "保存 / 分享图片",
+    saveFile: "下载 / 保存文件",
+    pcImgHint: "收到电脑图片（点下方按钮保存/分享，或长按图片存储）：",
+    pcFileMeta: "电脑文件 · ",
+    scTitle: "⚡ 快捷指令配置参数（零 App 日常无感同步）",
+    lanMeta: "局域网地址：{safe_lan}",
+    copyCfg: "复制快捷指令配置 JSON",
+    toastNewText: "✨ 收到电脑新文本",
+    toastNewImg: "✨ 收到电脑新图片！",
+    toastNewFile: "✨ 收到电脑新文件！",
+    readErr: "读取失败：",
+    toastInputEmpty: "请先输入或粘贴文字",
+    toastSentText: "✓ 已发送到电脑，直接 Ctrl+V",
+    toastSendFail: "发送失败：",
+    toastConnFail: "连接失败，请确认同局域网",
+    toastClipEmpty: "iPhone 剪贴板为空",
+    toastPasteManual: "请长按输入框手动粘贴后再发送",
+    toastRefreshed: "已刷新",
+    toastPcEmpty: "电脑端暂无内容",
+    toastDlImg: "✓ 已开始下载图片",
+    toastLongPressImg: "请直接长按上方图片选择「存储到照片」",
+    toastDlFile: "✓ 已开始下载文件",
+    toastNoText: "暂无文本可复制",
+    toastCopiedPhone: "✓ 已复制到 iPhone 剪贴板",
+    toastCopyManual: "复制受限，请长按上方文字选择拷贝",
+    sending: (i, n, lbl) => `正在发送第 ${{i}} / ${{n}} 个${{lbl}}...`,
+    sentHint: (ok, n, lbl) => `✓ 已发送 ${{ok}} / ${{n}} 个${{lbl}}到电脑剪贴板`,
+    sentToast: (ok, lbl) => `✓ 已发送 ${{ok}} 个${{lbl}}到电脑`,
+    lblPhoto: "图片",
+    lblFile: "文件",
+    toastCfgCopied: "✓ 配置 JSON 已复制",
+    toastCopyFail: "复制失败"
+  }},
+  en: {{
+    toggle: "中",
+    connected: "LAN Connected",
+    reconnecting: "Reconnecting...",
+    uploadTitle: "📸 Send Photos / 📎 Any File to PC (Auto Ctrl+V)",
+    btnPhoto: "📸 Photos / Camera",
+    btnFile: "📎 Any File",
+    uploadHint: "Supports HEIC photos, PDF, DOCX, ZIP, video, etc. Popups on PC and copies to Ctrl+V automatically.",
+    textTitle: "✍️ Send Text to PC Clipboard",
+    textPh: "Paste or type text, links, OTP codes...",
+    pasteSend: "Paste & Send",
+    sendText: "Send to PC",
+    pcTitle: "💻 From Your PC (Live Sync)",
+    pcEmpty: "PC clipboard is empty (copy with Ctrl+C or drop files in CtrlMate on PC to see them here)",
+    refresh: "Refresh",
+    copyToPhone: "Copy to iPhone",
+    copyTextPhone: "Copy Text to iPhone",
+    saveImg: "Save / Share Photo",
+    saveFile: "Download / Save File",
+    pcImgHint: "Photo from PC (tap button below to save/share, or long-press image):",
+    pcFileMeta: "PC File · ",
+    scTitle: "⚡ Apple Shortcuts Config (Zero-App Silent Sync)",
+    lanMeta: "LAN URL: {safe_lan}",
+    copyCfg: "Copy Shortcuts JSON",
+    toastNewText: "✨ New text from PC",
+    toastNewImg: "✨ New photo from PC!",
+    toastNewFile: "✨ New file from PC!",
+    readErr: "Failed to read: ",
+    toastInputEmpty: "Please type or paste text first",
+    toastSentText: "✓ Sent to PC — press Ctrl+V",
+    toastSendFail: "Send failed: ",
+    toastConnFail: "Connection failed — check Wi-Fi LAN",
+    toastClipEmpty: "iPhone clipboard is empty",
+    toastPasteManual: "Long-press the text box to paste manually",
+    toastRefreshed: "Refreshed",
+    toastPcEmpty: "Nothing on PC clipboard yet",
+    toastDlImg: "✓ Downloading photo",
+    toastLongPressImg: "Long-press the photo above to Save to Photos",
+    toastDlFile: "✓ Downloading file",
+    toastNoText: "No text to copy",
+    toastCopiedPhone: "✓ Copied to iPhone clipboard",
+    toastCopyManual: "Long-press the text above to copy",
+    sending: (i, n, lbl) => `Sending ${{i}} / ${{n}} ${{lbl}}...`,
+    sentHint: (ok, n, lbl) => `✓ Sent ${{ok}} / ${{n}} ${{lbl}} to PC clipboard`,
+    sentToast: (ok, lbl) => `✓ Sent ${{ok}} ${{lbl}} to PC`,
+    lblPhoto: "photo(s)",
+    lblFile: "file(s)",
+    toastCfgCopied: "✓ Shortcuts JSON copied",
+    toastCopyFail: "Copy failed"
+  }}
+}};
+
+let mLang = (() => {{
+  try {{
+    const saved = localStorage.getItem("ctrlmate_mobile_lang");
+    if (saved === "zh" || saved === "en") return saved;
+  }} catch {{}}
+  return (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+}})();
+const mt = (k) => (M_I18N[mLang] && M_I18N[mLang][k]) || M_I18N.zh[k];
+
+function applyMobileLang() {{
+  document.documentElement.lang = mLang === "en" ? "en" : "zh-CN";
+  document.getElementById("mLangBtn").textContent = mt("toggle");
+  document.getElementById("tUploadTitle").textContent = mt("uploadTitle");
+  document.getElementById("tBtnPhoto").textContent = mt("btnPhoto");
+  document.getElementById("tBtnFile").textContent = mt("btnFile");
+  document.getElementById("uploadHint").textContent = mt("uploadHint");
+  document.getElementById("tTextTitle").textContent = mt("textTitle");
+  document.getElementById("textInput").placeholder = mt("textPh");
+  document.getElementById("pasteSendBtn").textContent = mt("pasteSend");
+  document.getElementById("sendTextBtn").textContent = mt("sendText");
+  document.getElementById("tPcTitle").textContent = mt("pcTitle");
+  document.getElementById("refreshPcBtn").textContent = mt("refresh");
+  document.getElementById("tScTitle").textContent = mt("scTitle");
+  document.getElementById("tLanMeta").textContent = mt("lanMeta");
+  document.getElementById("copyCfgBtn").textContent = mt("copyCfg");
+  const pill = document.getElementById("connPill");
+  if (pill) {{
+    pill.innerHTML = isOnline
+      ? '<span class="dot"></span>' + mt("connected")
+      : '<span class="dot" style="background:var(--orange)"></span>' + mt("reconnecting");
+  }}
+  renderPcItem(latestPcItem, false);
+}}
+
+document.getElementById("mLangBtn").onclick = () => {{
+  mLang = mLang === "en" ? "zh" : "en";
+  try {{ localStorage.setItem("ctrlmate_mobile_lang", mLang); }} catch {{}}
+  applyMobileLang();
+}};
 
 function showToast(msg) {{
   const el = document.getElementById("toast");
@@ -213,23 +365,23 @@ function renderPcItem(item, isLivePush) {{
   const actionBtn = document.getElementById("copyPcBtn");
   latestPcItem = item || null;
   if (!item) {{
-    box.textContent = "电脑剪贴板暂无内容（在电脑拖入图片/文件或按 Ctrl+C 会自动显示在这里）";
-    actionBtn.textContent = "复制到 iPhone";
+    box.textContent = mt("pcEmpty");
+    actionBtn.textContent = mt("copyToPhone");
     return;
   }}
   if (item.kind === "text") {{
     box.textContent = item.text || "";
-    actionBtn.textContent = "复制文字到 iPhone";
-    if (isLivePush) showToast("✨ 收到电脑新文本");
+    actionBtn.textContent = mt("copyTextPhone");
+    if (isLivePush) showToast(mt("toastNewText"));
   }} else if (item.kind === "image") {{
     const imgUrl = "/api/file/" + encodeURIComponent(item.id) + "?token=" + encodeURIComponent(TOKEN) + "&t=" + encodeURIComponent(item.ts || Date.now());
     box.innerHTML =
-      '<div style="font-size:12.5px;color:var(--sub);margin-bottom:4px;">收到电脑图片（点下方按钮保存/分享，或长按图片存储）：</div>' +
+      '<div style="font-size:12.5px;color:var(--sub);margin-bottom:4px;">' + escapeHtml(mt("pcImgHint")) + '</div>' +
       '<img class="pc-img" src="' + imgUrl + '" alt="PC Image" />';
-    actionBtn.textContent = "保存 / 分享图片";
-    if (isLivePush) showToast("✨ 收到电脑新图片！");
+    actionBtn.textContent = mt("saveImg");
+    if (isLivePush) showToast(mt("toastNewImg"));
   }} else if (item.kind === "file") {{
-    const fname = escapeHtml(item.originalName || item.filename || "未命名文件");
+    const fname = escapeHtml(item.originalName || item.filename || "File");
     const ext = escapeHtml(item.ext || "FILE");
     const sz = formatBytes(item.sizeBytes);
     box.innerHTML =
@@ -237,11 +389,11 @@ function renderPcItem(item, isLivePush) {{
         '<div style="width:48px;height:48px;border-radius:12px;background:rgba(10,132,255,0.18);color:var(--blue);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0;">' + ext + '</div>' +
         '<div style="min-width:0;flex:1;">' +
           '<div style="font-weight:600;font-size:14px;word-break:break-all;">' + fname + '</div>' +
-          '<div style="font-size:12px;color:var(--sub);margin-top:3px;">电脑文件 · ' + sz + '</div>' +
+          '<div style="font-size:12px;color:var(--sub);margin-top:3px;">' + escapeHtml(mt("pcFileMeta")) + sz + '</div>' +
         '</div>' +
       '</div>';
-    actionBtn.textContent = "下载 / 保存文件";
-    if (isLivePush) showToast("✨ 收到电脑新文件！");
+    actionBtn.textContent = mt("saveFile");
+    if (isLivePush) showToast(mt("toastNewFile"));
   }}
 }}
 
@@ -250,7 +402,8 @@ async function refreshPcClipboard(silent = false) {{
   try {{
     const res = await fetch("/api/pull?token=" + encodeURIComponent(TOKEN), {{ cache: "no-store" }});
     const data = await res.json();
-    if (pill) pill.innerHTML = '<span class="dot"></span>已连接局域网';
+    isOnline = true;
+    if (pill) pill.innerHTML = '<span class="dot"></span>' + mt("connected");
     if (!data.ok) return;
     const item = data.item || null;
     const key = item ? `${{item.id || ""}}_${{item.hash || ""}}_${{item.ts || ""}}` : "empty";
@@ -260,16 +413,17 @@ async function refreshPcClipboard(silent = false) {{
       renderPcItem(item, isLivePush);
     }}
   }} catch (err) {{
+    isOnline = false;
     if (!silent) {{
-      document.getElementById("pcClipBox").textContent = "读取失败：" + err.message;
+      document.getElementById("pcClipBox").textContent = mt("readErr") + err.message;
     }}
-    if (pill) pill.innerHTML = '<span class="dot" style="background:var(--orange)"></span>等待重连...';
+    if (pill) pill.innerHTML = '<span class="dot" style="background:var(--orange)"></span>' + mt("reconnecting");
   }}
 }}
 
 async function sendText(val) {{
   const text = (val || "").trim();
-  if (!text) {{ showToast("请先输入或粘贴文字"); return; }}
+  if (!text) {{ showToast(mt("toastInputEmpty")); return; }}
   try {{
     const res = await fetch("/api/push/text?token=" + encodeURIComponent(TOKEN), {{
       method: "POST",
@@ -278,13 +432,13 @@ async function sendText(val) {{
     }});
     const data = await res.json();
     if (data.ok) {{
-      showToast("✓ 已发送到电脑，直接 Ctrl+V");
+      showToast(mt("toastSentText"));
       document.getElementById("textInput").value = "";
     }} else {{
-      showToast("发送失败：" + (data.error || "未知错误"));
+      showToast(mt("toastSendFail") + (data.error || "Error"));
     }}
   }} catch (e) {{
-    showToast("连接失败，请确认同局域网");
+    showToast(mt("toastConnFail"));
   }}
 }}
 
@@ -296,16 +450,16 @@ document.getElementById("pasteSendBtn").onclick = async () => {{
       document.getElementById("textInput").value = t;
       await sendText(t);
     }} else {{
-      showToast("iPhone 剪贴板为空");
+      showToast(mt("toastClipEmpty"));
     }}
   }} catch {{
-    showToast("请长按输入框手动粘贴后再发送");
+    showToast(mt("toastPasteManual"));
   }}
 }};
 
-document.getElementById("refreshPcBtn").onclick = () => {{ lastSeenItemKey = ""; refreshPcClipboard(false); showToast("已刷新"); }};
+document.getElementById("refreshPcBtn").onclick = () => {{ lastSeenItemKey = ""; refreshPcClipboard(false); showToast(mt("toastRefreshed")); }};
 document.getElementById("copyPcBtn").onclick = async () => {{
-  if (!latestPcItem) {{ showToast("电脑端暂无内容"); return; }}
+  if (!latestPcItem) {{ showToast(mt("toastPcEmpty")); return; }}
   if (latestPcItem.kind === "image") {{
     const imgUrl = "/api/file/" + encodeURIComponent(latestPcItem.id) + "?token=" + encodeURIComponent(TOKEN);
     try {{
@@ -313,17 +467,17 @@ document.getElementById("copyPcBtn").onclick = async () => {{
       const blob = await resp.blob();
       const file = new File([blob], latestPcItem.filename || "CtrlMate.png", {{ type: blob.type || "image/png" }});
       if (navigator.canShare && navigator.canShare({{ files: [file] }})) {{
-        await navigator.share({{ files: [file], title: "CtrlMate 图片" }});
+        await navigator.share({{ files: [file], title: "CtrlMate" }});
         return;
       }}
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = latestPcItem.filename || "CtrlMate.png";
       a.click();
-      showToast("✓ 已开始下载图片");
+      showToast(mt("toastDlImg"));
     }} catch (err) {{
       if (err && err.name === "AbortError") return;
-      showToast("请直接长按上方图片选择「存储到照片」");
+      showToast(mt("toastLongPressImg"));
     }}
     return;
   }}
@@ -344,26 +498,27 @@ document.getElementById("copyPcBtn").onclick = async () => {{
       if (err && err.name === "AbortError") return;
     }}
     window.location.href = dlUrl;
-    showToast("✓ 已开始下载文件");
+    showToast(mt("toastDlFile"));
     return;
   }}
   const txt = latestPcItem.text || "";
-  if (!txt) {{ showToast("暂无文本可复制"); return; }}
+  if (!txt) {{ showToast(mt("toastNoText")); return; }}
   try {{
     await navigator.clipboard.writeText(txt);
-    showToast("✓ 已复制到 iPhone 剪贴板");
+    showToast(mt("toastCopiedPhone"));
   }} catch {{
-    showToast("复制受限，请长按上方文字选择拷贝");
+    showToast(mt("toastCopyManual"));
   }}
 }};
 
-async function uploadBatchFiles(files, label) {{
+async function uploadBatchFiles(files, kindKey) {{
   if (!files.length) return;
   const hint = document.getElementById("uploadHint");
+  const label = mt(kindKey);
   const batchId = "web_" + Date.now();
   let okCount = 0;
   for (let i = 0; i < files.length; i++) {{
-    hint.textContent = `正在发送第 ${{i + 1}} / ${{files.length}} 个${{label}}...`;
+    hint.textContent = mt("sending")(i + 1, files.length, label);
     const fd = new FormData();
     fd.append("file", files[i], files[i].name || `upload_${{i + 1}}`);
     fd.append("batch_id", batchId);
@@ -379,29 +534,30 @@ async function uploadBatchFiles(files, label) {{
       if (data.ok) okCount++;
     }} catch {{}}
   }}
-  hint.textContent = `✓ 已发送 ${{okCount}} / ${{files.length}} 个${{label}}到电脑剪贴板`;
-  showToast(`✓ 已发送 ${{okCount}} 个${{label}}到电脑`);
+  hint.textContent = mt("sentHint")(okCount, files.length, label);
+  showToast(mt("sentToast")(okCount, label));
 }}
 
 document.getElementById("photoInput").onchange = async (e) => {{
-  await uploadBatchFiles(Array.from(e.target.files || []), "图片");
+  await uploadBatchFiles(Array.from(e.target.files || []), "lblPhoto");
   e.target.value = "";
 }};
 
 document.getElementById("fileInput").onchange = async (e) => {{
-  await uploadBatchFiles(Array.from(e.target.files || []), "文件");
+  await uploadBatchFiles(Array.from(e.target.files || []), "lblFile");
   e.target.value = "";
 }};
 
 document.getElementById("copyCfgBtn").onclick = async () => {{
   try {{
     await navigator.clipboard.writeText(JSON.stringify(CFG, null, 2));
-    showToast("✓ 配置 JSON 已复制");
+    showToast(mt("toastCfgCopied"));
   }} catch {{
-    showToast("复制失败");
+    showToast(mt("toastCopyFail"));
   }}
 }};
 
+applyMobileLang();
 refreshPcClipboard(false);
 setInterval(() => {{
   if (!document.hidden) refreshPcClipboard(true);

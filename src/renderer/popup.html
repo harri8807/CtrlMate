@@ -113,19 +113,20 @@
           <img class="brand-icon" src="../assets/icon.svg" alt="CtrlMate" />
           <span class="brand-dot"></span>
         </span>
-        <span class="pop-title" id="popTitle">来自 iPhone</span>
-        <span class="tag in" id="popBadge">局域网</span>
+        <span class="pop-title" id="popTitle" data-i18n="popFromIphone">来自 iPhone</span>
+        <span class="tag in" id="popBadge" data-i18n="chLan">局域网</span>
       </div>
-      <button class="win-btn close" id="closePopBtn" title="关闭">✕</button>
+      <button class="win-btn close" id="closePopBtn" data-i18n-title="closeTooltip" title="关闭">✕</button>
     </div>
 
     <div id="popContent"></div>
 
     <div class="pop-foot">
-      <span class="pop-status" id="popStatus">✓ 已写入剪贴板 · 直接 Ctrl+V</span>
+      <span class="pop-status" id="popStatus" data-i18n="popCopiedClip">✓ 已写入剪贴板 · 直接 Ctrl+V</span>
       <div class="pop-actions" id="popActions"></div>
     </div>
   </div>
+  <script src="./i18n.js"></script>
   <script src="./tauri-bridge.js"></script>
   <script src="./popup.js"></script>
 </body>

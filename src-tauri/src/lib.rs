@@ -11,7 +11,7 @@ mod win_ocr;
 use lan_server::LanServerHandle;
 use serde_json::{json, Value};
 use service::{make_initial_state, AppEventHooks, CtrlMateService};
-use state::{is_msix_package, now_secs, APP_VERSION};
+use state::{is_msix_package, now_secs, resolve_lang, APP_VERSION};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -168,12 +168,25 @@ fn refresh_tray(app: &AppHandle, svc: &CtrlMateService) {
         let _ = tray.set_icon(Some(icon));
     }
 
-    let lan_url = st.get("lanUrl").and_then(|v| v.as_str()).unwrap_or("未启动");
-    let lan_line = format!("局域网：{lan_url}");
+    let (show_popup_checked, is_en) = {
+        let st_guard = svc.state.lock().unwrap();
+        (
+            st_guard.settings.show_popup_on_receive,
+            resolve_lang(&st_guard.settings.language) == "en",
+        )
+    };
+    let lan_url = st
+        .get("lanUrl")
+        .and_then(|v| v.as_str())
+        .unwrap_or(if is_en { "Not running" } else { "未启动" });
+    let lan_line = if is_en {
+        format!("LAN: {lan_url}")
+    } else {
+        format!("局域网：{lan_url}")
+    };
     let _ = tray.set_tooltip(Some(format!("CtrlMate\n{lan_line}")));
 
-    let show_popup_checked = svc.state.lock().unwrap().settings.show_popup_on_receive;
-    if let Ok(menu) = build_tray_menu(app, &lan_line, show_popup_checked) {
+    if let Ok(menu) = build_tray_menu(app, &lan_line, show_popup_checked, is_en) {
         let _ = tray.set_menu(Some(menu));
     }
 }
@@ -182,23 +195,48 @@ fn build_tray_menu(
     app: &AppHandle,
     lan_line: &str,
     show_popup_checked: bool,
+    is_en: bool,
 ) -> tauri::Result<Menu<tauri::Wry>> {
     let i_lan = MenuItem::with_id(app, "info_lan", lan_line, false, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
-    let open_dash = MenuItem::with_id(app, "open_dash", "打开 CtrlMate 控制中心", true, None::<&str>)?;
-    let open_wiz = MenuItem::with_id(app, "open_wiz", "配对 iPhone（扫码 / 快捷指令）", true, None::<&str>)?;
-    let preview_pop = MenuItem::with_id(app, "preview_pop", "预览收到内容浮窗", true, None::<&str>)?;
+    let open_dash = MenuItem::with_id(
+        app,
+        "open_dash",
+        if is_en { "Open CtrlMate Dashboard" } else { "打开 CtrlMate 控制中心" },
+        true,
+        None::<&str>,
+    )?;
+    let open_wiz = MenuItem::with_id(
+        app,
+        "open_wiz",
+        if is_en { "Pair iPhone (QR / Shortcuts)" } else { "配对 iPhone（扫码 / 快捷指令）" },
+        true,
+        None::<&str>,
+    )?;
+    let preview_pop = MenuItem::with_id(
+        app,
+        "preview_pop",
+        if is_en { "Preview Floating Popup" } else { "预览收到内容浮窗" },
+        true,
+        None::<&str>,
+    )?;
     let sep2 = PredefinedMenuItem::separator(app)?;
     let chk_popup = CheckMenuItem::with_id(
         app,
         "toggle_popup",
-        "收到内容自动弹出右下角浮窗",
+        if is_en { "Auto Popup on Receive" } else { "收到内容自动弹出右下角浮窗" },
         true,
         show_popup_checked,
         None::<&str>,
     )?;
     let sep3 = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", "退出 CtrlMate", true, None::<&str>)?;
+    let quit = MenuItem::with_id(
+        app,
+        "quit",
+        if is_en { "Quit CtrlMate" } else { "退出 CtrlMate" },
+        true,
+        None::<&str>,
+    )?;
 
     Menu::with_items(
         app,
@@ -508,6 +546,11 @@ fn app_save_settings(app: AppHandle, rt: State<'_, Runtime>, patch: Value) -> Va
             if let Some(v) = obj.get("autoCheckUpdate").and_then(|v| v.as_bool()) {
                 st.settings.auto_check_update = v;
             }
+            if let Some(v) = obj.get("language").and_then(|v| v.as_str()) {
+                if matches!(v, "system" | "zh" | "en") {
+                    st.settings.language = v.to_string();
+                }
+            }
         }
         st.save_settings();
     }
@@ -801,10 +844,18 @@ pub fn run() {
             });
 
             // Build system tray
+            let (init_show_popup, init_is_en) = {
+                let st_g = state.lock().unwrap();
+                (
+                    st_g.settings.show_popup_on_receive,
+                    resolve_lang(&st_g.settings.language) == "en",
+                )
+            };
             let init_menu = build_tray_menu(
                 &app_handle,
-                "CtrlMate 正在启动...",
-                state.lock().unwrap().settings.show_popup_on_receive,
+                if init_is_en { "CtrlMate starting..." } else { "CtrlMate 正在启动..." },
+                init_show_popup,
+                init_is_en,
             )?;
             let tray_icon = load_tray_icon(true)
                 .or_else(|| app.default_window_icon().cloned())

@@ -105,6 +105,41 @@ fn default_repo() -> String {
 fn default_hotkey() -> String {
     "CommandOrControl+Alt+D".to_string()
 }
+fn default_language() -> String {
+    "system".to_string()
+}
+
+pub fn detect_system_lang() -> &'static str {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Globalization::GetUserDefaultUILanguage;
+        let lang_id = unsafe { GetUserDefaultUILanguage() };
+        // Primary language ID 0x04 == LANG_CHINESE
+        if (lang_id & 0x03ff) == 0x04 {
+            return "zh";
+        }
+        return "en";
+    }
+    #[cfg(not(windows))]
+    {
+        for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+            if let Ok(val) = std::env::var(key) {
+                if val.to_lowercase().starts_with("zh") {
+                    return "zh";
+                }
+            }
+        }
+        "en"
+    }
+}
+
+pub fn resolve_lang(pref: &str) -> &'static str {
+    match pref {
+        "zh" => "zh",
+        "en" => "en",
+        _ => detect_system_lang(),
+    }
+}
 
 impl Default for BridgeConfig {
     fn default() -> Self {
@@ -136,6 +171,8 @@ pub struct AppSettings {
     pub github_repo: String,
     #[serde(default = "default_hotkey")]
     pub global_hotkey: String,
+    #[serde(default = "default_language")]
+    pub language: String,
 }
 
 impl Default for AppSettings {
@@ -148,6 +185,7 @@ impl Default for AppSettings {
             auto_check_update: true,
             github_repo: default_repo(),
             global_hotkey: default_hotkey(),
+            language: default_language(),
         }
     }
 }
@@ -322,6 +360,7 @@ impl CoreState {
             obj.insert("authorUrl".into(), json!("https://x.com/o_mesut_"));
             obj.insert("latestUpdate".into(), self.latest_update.clone().unwrap_or(Value::Null));
             obj.insert("isStoreBuild".into(), json!(is_msix_package()));
+            obj.insert("resolvedLanguage".into(), json!(resolve_lang(&self.settings.language)));
         }
         val
     }

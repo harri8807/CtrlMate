@@ -4,6 +4,8 @@ let historyItems = [];
 let latestUpdateInfo = null;
 
 const $ = (id) => document.getElementById(id);
+const I18N = window.CtrlMateI18n;
+const t = (key, vars) => (I18N ? I18N.t(key, vars) : key);
 
 function showToast(msg) {
   const el = $('toast');
@@ -17,6 +19,23 @@ function applyTheme(theme) {
   const isLight = theme !== 'dark';
   document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
   $('themeBtn').textContent = isLight ? '☀️' : '🌙';
+}
+
+function applyLanguage(pref, resolvedFromBackend) {
+  if (!I18N) return;
+  const effective = I18N.resolveLang(pref, resolvedFromBackend);
+  I18N.setLang(effective);
+  I18N.applyDom(document);
+  if ($('langBtn')) {
+    $('langBtn').textContent = t('langToggleText');
+  }
+  if ($('languageSelect')) {
+    $('languageSelect').value = pref || 'system';
+  }
+  applyVersionDisplay(appSettings.appVersion || (bridgeState && bridgeState.version), appSettings.author);
+  if (bridgeState) renderStatus(bridgeState);
+  renderHistory();
+  if (latestUpdateInfo) renderUpdateInfo(latestUpdateInfo);
 }
 
 function formatTime(ts) {
@@ -48,7 +67,7 @@ function applyVersionDisplay(ver, author) {
   const a = author || appSettings.author || 'o_mesut';
   $('versionPill').textContent = `v${v}`;
   $('aboutVersion').textContent = `v${v}`;
-  $('footerVersion').textContent = `CtrlMate · v${v} · Author: ${a} · 快捷键 Ctrl+Alt+D`;
+  $('footerVersion').textContent = t('footerTpl', { ver: v, author: a });
 }
 
 function renderStatus(st) {
@@ -57,18 +76,18 @@ function renderStatus(st) {
 
   $('deviceName').textContent = st.deviceName || 'Windows PC';
   applyVersionDisplay(st.version || appSettings.appVersion);
-  $('lanUrlText').textContent = st.lanUrl || '未启动';
+  $('lanUrlText').textContent = st.lanUrl || t('lanNotRunning');
 
   const dot = $('brandDot');
   const lanBadge = $('lanBadge');
   if (st.lanRunning) {
     dot.classList.remove('idle');
     lanBadge.className = 'status-pill online';
-    lanBadge.textContent = '● 局域网就绪';
+    lanBadge.textContent = t('lanReady');
   } else {
     dot.classList.add('idle');
     lanBadge.className = 'status-pill warn';
-    lanBadge.textContent = '局域网异常';
+    lanBadge.textContent = t('lanOffline');
   }
 
   // Populate settings inputs
@@ -84,13 +103,13 @@ function renderStatus(st) {
   sel.innerHTML = '';
   const autoOpt = document.createElement('option');
   autoOpt.value = '';
-  autoOpt.textContent = `自动选择（当前：${st.lanIp || '未知'}）`;
+  autoOpt.textContent = t('nicAuto', { ip: st.lanIp || t('nicUnknown') });
   sel.appendChild(autoOpt);
 
   candidates.forEach((c) => {
     const opt = document.createElement('option');
     opt.value = c.ip;
-    opt.textContent = `${c.ip} · ${c.name}${c.isVirtual ? ' [虚拟网卡]' : ''}`;
+    opt.textContent = `${c.ip} · ${c.name}${c.isVirtual ? t('nicVirtual') : ''}`;
     sel.appendChild(opt);
   });
   sel.value = cfg.preferredIp || '';
@@ -99,11 +118,7 @@ function renderStatus(st) {
 function renderHistory() {
   const list = $('historyList');
   if (!historyItems.length) {
-    list.innerHTML = `
-      <div class="empty-state">
-        还没有流转记录。<br />
-        点击上方「配对 iPhone」，用手机扫码即可开始零 App 传图与剪贴板同步！
-      </div>`;
+    list.innerHTML = `<div class="empty-state">${t('emptyHistoryHtml')}</div>`;
     return;
   }
 
@@ -115,8 +130,8 @@ function renderHistory() {
         : '<span class="tag out">PC → iPhone</span>';
       const chBadge =
         item.channel === 'lan'
-          ? '<span class="tag">局域网</span>'
-          : '<span class="tag">本机剪贴板</span>';
+          ? `<span class="tag">${escapeHtml(t('chLan'))}</span>`
+          : `<span class="tag">${escapeHtml(t('chLocal'))}</span>`;
 
       if (item.kind === 'image') {
         const formatBadge =
@@ -125,7 +140,7 @@ function renderHistory() {
             : '<span class="tag">PNG</span>';
         const batchBadge =
           item.batchCount && item.batchCount > 1
-            ? `<span class="tag in">${item.batchCount} 张照片</span>`
+            ? `<span class="tag in">${escapeHtml(t('batchPhotos', { n: item.batchCount }))}</span>`
             : '';
 
         const ocrBlock = item.ocrText
@@ -139,18 +154,18 @@ function renderHistory() {
               <span class="hist-time">${formatTime(item.ts)}</span>
             </div>
             <div class="hist-img-row">
-              <div class="thumb-wrap" draggable="true" data-drag-path="${escapeHtml(item.filePath || '')}" title="按住鼠标直接拖入微信 / PPT / Figma / 文件夹">
+              <div class="thumb-wrap" draggable="true" data-drag-path="${escapeHtml(item.filePath || '')}" title="${escapeHtml(t('dragImgTitle'))}">
                 <img src="${item.thumbDataUrl || ''}" alt="preview" />
-                <div class="drag-hint">按住拖出</div>
+                <div class="drag-hint">${escapeHtml(t('dragOutHint'))}</div>
               </div>
               <div class="hist-img-meta">
-                <div class="hist-filename">${escapeHtml(item.originalName || item.filename || '图片')}</div>
+                <div class="hist-filename">${escapeHtml(item.originalName || item.filename || t('defaultImgName'))}</div>
                 <div class="hist-sub">${item.width || 0} × ${item.height || 0} · ${formatBytes(item.sizeBytes)}</div>
                 <div class="hist-actions">
-                  <button class="btn-chip green" data-act="copy" data-id="${escapeHtml(item.id)}">复制图片</button>
-                  <button class="btn-chip" data-act="push-phone" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(191,90,242,0.18); color: var(--apple-purple);">发给手机</button>
-                  <button class="btn-chip" data-act="ocr" data-id="${escapeHtml(item.id)}" data-path="${escapeHtml(item.filePath || '')}">提取文字</button>
-                  <button class="btn-chip" data-act="reveal" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(128,128,136,0.16); color: var(--text-secondary);">目录</button>
+                  <button class="btn-chip green" data-act="copy" data-id="${escapeHtml(item.id)}">${escapeHtml(t('btnCopyImg'))}</button>
+                  <button class="btn-chip" data-act="push-phone" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(191,90,242,0.18); color: var(--apple-purple);">${escapeHtml(t('btnPushPhone'))}</button>
+                  <button class="btn-chip" data-act="ocr" data-id="${escapeHtml(item.id)}" data-path="${escapeHtml(item.filePath || '')}">${escapeHtml(t('btnOcr'))}</button>
+                  <button class="btn-chip" data-act="reveal" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(128,128,136,0.16); color: var(--text-secondary);">${escapeHtml(t('btnReveal'))}</button>
                 </div>
               </div>
             </div>
@@ -162,7 +177,7 @@ function renderHistory() {
         const extLabel = escapeHtml((item.ext || 'FILE').slice(0, 5));
         const batchBadge =
           item.batchCount && item.batchCount > 1
-            ? `<span class="tag in">${item.batchCount} 个文件</span>`
+            ? `<span class="tag in">${escapeHtml(t('batchFiles', { n: item.batchCount }))}</span>`
             : `<span class="tag heic">${extLabel}</span>`;
 
         return `
@@ -172,19 +187,19 @@ function renderHistory() {
               <span class="hist-time">${formatTime(item.ts)}</span>
             </div>
             <div class="hist-img-row">
-              <div class="thumb-wrap" draggable="true" data-drag-path="${escapeHtml(item.filePath || '')}" title="按住鼠标直接拖入微信 / 飞书 / 桌面 / 文件夹" style="display:flex;align-items:center;justify-content:center;background:rgba(10,132,255,0.14);color:var(--apple-blue);font-weight:700;font-size:15px;">
+              <div class="thumb-wrap" draggable="true" data-drag-path="${escapeHtml(item.filePath || '')}" title="${escapeHtml(t('dragFileTitle'))}" style="display:flex;align-items:center;justify-content:center;background:rgba(10,132,255,0.14);color:var(--apple-blue);font-weight:700;font-size:15px;">
                 <span>${extLabel}</span>
-                <div class="drag-hint">按住拖出</div>
+                <div class="drag-hint">${escapeHtml(t('dragOutHint'))}</div>
               </div>
               <div class="hist-img-meta">
-                <div class="hist-filename">${escapeHtml(item.originalName || item.filename || '文件')}</div>
-                <div class="hist-sub">${formatBytes(item.sizeBytes)} · ${escapeHtml(item.mimeType || '通用文件')}</div>
+                <div class="hist-filename">${escapeHtml(item.originalName || item.filename || t('defaultFileName'))}</div>
+                <div class="hist-sub">${formatBytes(item.sizeBytes)} · ${escapeHtml(item.mimeType || t('defaultMime'))}</div>
                 <div class="hist-actions">
-                  <button class="btn-chip green" data-act="copy" data-id="${escapeHtml(item.id)}">复制文件</button>
-                  <button class="btn-chip" data-act="push-phone" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(191,90,242,0.18); color: var(--apple-purple);">发给手机</button>
-                  <button class="btn-chip" data-act="open-file" data-path="${escapeHtml(item.filePath || '')}">打开</button>
-                  <button class="btn-chip" data-act="reveal" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(128,128,136,0.16); color: var(--text-secondary);">目录</button>
-                  <button class="btn-chip" data-act="delete" data-id="${escapeHtml(item.id)}" style="background: transparent; color: var(--text-tertiary);">删除</button>
+                  <button class="btn-chip green" data-act="copy" data-id="${escapeHtml(item.id)}">${escapeHtml(t('btnCopyFile'))}</button>
+                  <button class="btn-chip" data-act="push-phone" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(191,90,242,0.18); color: var(--apple-purple);">${escapeHtml(t('btnPushPhone'))}</button>
+                  <button class="btn-chip" data-act="open-file" data-path="${escapeHtml(item.filePath || '')}">${escapeHtml(t('btnOpen'))}</button>
+                  <button class="btn-chip" data-act="reveal" data-path="${escapeHtml(item.filePath || '')}" style="background: rgba(128,128,136,0.16); color: var(--text-secondary);">${escapeHtml(t('btnReveal'))}</button>
+                  <button class="btn-chip" data-act="delete" data-id="${escapeHtml(item.id)}" style="background: transparent; color: var(--text-tertiary);">${escapeHtml(t('btnDelete'))}</button>
                 </div>
               </div>
             </div>
@@ -193,10 +208,10 @@ function renderHistory() {
 
       // Text card
       const otpBtn = item.otpCode
-        ? `<button class="btn-chip green" data-act="copy-raw" data-val="${escapeHtml(item.otpCode)}">🔑 复制验证码 ${escapeHtml(item.otpCode)}</button>`
+        ? `<button class="btn-chip green" data-act="copy-raw" data-val="${escapeHtml(item.otpCode)}">${escapeHtml(t('btnCopyOtp', { code: item.otpCode }))}</button>`
         : '';
       const urlBtn = item.firstUrl
-        ? `<button class="btn-chip" data-act="open-url" data-val="${escapeHtml(item.firstUrl)}">↗ 打开链接</button>`
+        ? `<button class="btn-chip" data-act="open-url" data-val="${escapeHtml(item.firstUrl)}">${escapeHtml(t('btnOpenUrl'))}</button>`
         : '';
 
       return `
@@ -209,8 +224,8 @@ function renderHistory() {
           <div class="hist-actions">
             ${otpBtn}
             ${urlBtn}
-            <button class="btn-chip" data-act="copy" data-id="${escapeHtml(item.id)}">复制文本</button>
-            <button class="btn-chip" data-act="delete" data-id="${escapeHtml(item.id)}" style="background: transparent; color: var(--text-tertiary);">删除</button>
+            <button class="btn-chip" data-act="copy" data-id="${escapeHtml(item.id)}">${escapeHtml(t('btnCopyText'))}</button>
+            <button class="btn-chip" data-act="delete" data-id="${escapeHtml(item.id)}" style="background: transparent; color: var(--text-tertiary);">${escapeHtml(t('btnDelete'))}</button>
           </div>
         </div>`;
     })
@@ -236,10 +251,10 @@ $('historyList').addEventListener('click', async (e) => {
   try {
     if (act === 'copy') {
       await window.ctrlmateAPI.copyItem(id);
-      showToast('✓ 已写入 Windows 剪贴板，直接 Ctrl+V');
+      showToast(t('toastCopiedClip'));
     } else if (act === 'copy-raw') {
       await window.ctrlmateAPI.copyText(btn.getAttribute('data-val') || '');
-      showToast('✓ 已复制验证码');
+      showToast(t('toastCopiedOtp'));
     } else if (act === 'open-url') {
       await window.ctrlmateAPI.openExternal(btn.getAttribute('data-val') || '');
     } else if (act === 'open-file') {
@@ -250,11 +265,11 @@ $('historyList').addEventListener('click', async (e) => {
       const fp = btn.getAttribute('data-path') || '';
       if (fp) {
         await window.ctrlmateAPI.stagePcFile(fp);
-        showToast('✓ 已推给手机！扫码页将自动弹出，或点快捷指令直接粘贴');
+        showToast(t('toastPushedPhone'));
       }
     } else if (act === 'ocr') {
       const orig = btn.textContent;
-      btn.textContent = '识别中...';
+      btn.textContent = t('btnOcrRunning');
       btn.disabled = true;
       const res = await window.ctrlmateAPI.ocrItem({
         id,
@@ -267,9 +282,9 @@ $('historyList').addEventListener('click', async (e) => {
         const target = historyItems.find((x) => x.id === id);
         if (target) target.ocrText = res.text;
         renderHistory();
-        showToast(`✓ 已识别 ${res.lineCount || 1} 行文字并自动复制`);
+        showToast(t('toastOcrDone', { n: res.lineCount || 1 }));
       } else {
-        showToast(res && res.text === '' ? '图片中未检测到文字' : 'OCR 识别失败');
+        showToast(res && res.text === '' ? t('toastOcrEmpty') : t('toastOcrFailed'));
       }
     } else if (act === 'delete') {
       const res = await window.ctrlmateAPI.deleteHistoryItem(id);
@@ -277,7 +292,7 @@ $('historyList').addEventListener('click', async (e) => {
       renderHistory();
     }
   } catch (err) {
-    showToast(`操作失败: ${err.message}`);
+    showToast(t('toastActionFailed', { msg: err.message }));
   }
 });
 
@@ -304,9 +319,9 @@ async function stageFilesToPhone(filePaths) {
     }
   }
   if (staged > 0) {
-    showToast(`✓ 已发送 ${staged} 项到手机！扫码页会自动弹出，或点快捷指令拉取`);
+    showToast(t('toastStagedCount', { n: staged }));
   } else {
-    showToast(`发送失败：${lastErr || '文件无法读取或超过 150 MB 限制'}`);
+    showToast(t('toastStageFailed', { msg: lastErr || t('toastStageDefaultErr') }));
   }
 }
 
@@ -319,7 +334,7 @@ dropzone.addEventListener('click', async () => {
       await stageFilesToPhone(paths);
     }
   } catch (err) {
-    showToast(`选择图片失败: ${err.message}`);
+    showToast(t('toastPickFailed', { msg: err.message }));
   }
 });
 ['dragenter', 'dragover'].forEach((evt) => {
@@ -339,7 +354,7 @@ dropzone.addEventListener('drop', async (e) => {
   if (!files.length) return;
   const paths = files.map((f) => window.ctrlmateAPI.getPathForFile(f)).filter(Boolean);
   if (!paths.length) {
-    showToast('未能读取拖入文件路径，请尝试点击此区域选择图片');
+    showToast(t('toastDropPathFailed'));
     return;
   }
   await stageFilesToPhone(paths);
@@ -361,6 +376,16 @@ if (typeof window.ctrlmateAPI.onNativeFileDrop === 'function') {
 }
 
 // Window & Hero buttons
+$('langBtn').onclick = async () => {
+  const next = I18N && I18N.getLang() === 'en' ? 'zh' : 'en';
+  appSettings = await window.ctrlmateAPI.saveSettings({ language: next });
+  applyAboutAndSettings(appSettings);
+};
+$('languageSelect').onchange = async (e) => {
+  const next = e.target.value || 'system';
+  appSettings = await window.ctrlmateAPI.saveSettings({ language: next });
+  applyAboutAndSettings(appSettings);
+};
 $('themeBtn').onclick = async () => {
   const next = (appSettings.theme || 'light') === 'light' ? 'dark' : 'light';
   appSettings = await window.ctrlmateAPI.saveSettings({ theme: next });
@@ -375,7 +400,7 @@ $('testImgBtn').onclick = () => window.ctrlmateAPI.simulateToast('image');
 $('copyLanBtn').onclick = async () => {
   if (bridgeState && bridgeState.lanUrl) {
     await window.ctrlmateAPI.copyText(bridgeState.lanUrl);
-    showToast('✓ 已复制局域网地址');
+    showToast(t('toastCopiedLan'));
   }
 };
 
@@ -383,7 +408,7 @@ $('clearHistoryBtn').onclick = async () => {
   await window.ctrlmateAPI.clearHistory();
   historyItems = [];
   renderHistory();
-  showToast('已清空流转历史');
+  showToast(t('toastCleared'));
 };
 
 // Settings toggles
@@ -402,10 +427,10 @@ function renderUpdateInfo(info) {
     banner.classList.remove('show');
     return;
   }
-  $('updateBannerTitle').textContent = `发现新版本 v${info.latestVersion}`;
+  $('updateBannerTitle').textContent = t('updateFoundVer', { ver: info.latestVersion });
   $('updateBannerSub').textContent = info.asset
-    ? `将自动下载 ${info.asset.name} 并覆盖安装`
-    : '点击立即更新或打开 GitHub Releases 下载';
+    ? t('updateDownloadSub', { name: info.asset.name })
+    : t('updateFallbackSub');
   if (info.notes) {
     $('updateNotes').textContent = info.notes;
     $('updateNotes').style.display = 'block';
@@ -419,6 +444,7 @@ function applyAboutAndSettings(s) {
   if (!s) return;
   appSettings = s;
   applyTheme(s.theme);
+  applyLanguage(s.language || 'system', s.resolvedLanguage);
   $('showPopupToggle').checked = s.showPopupOnReceive !== false;
   $('launchAtStartupToggle').checked = Boolean(s.launchAtStartup);
   $('autoCheckUpdateToggle').checked = s.autoCheckUpdate !== false;
@@ -445,23 +471,23 @@ function applyAboutAndSettings(s) {
 $('btnCheckUpdate').onclick = async () => {
   const btn = $('btnCheckUpdate');
   btn.disabled = true;
-  btn.textContent = '检查中…';
+  btn.textContent = t('btnCheckingUpdate');
   try {
     const repo = (appSettings && appSettings.githubRepo) || 'harri8807/CtrlMate';
     const res = await window.ctrlmateAPI.checkUpdate(repo);
     renderUpdateInfo(res);
     if (!res.ok) {
-      showToast(res.error || '检查更新失败');
+      showToast(res.error || t('toastCheckFailed'));
     } else if (res.hasUpdate) {
-      showToast(`发现新版本 v${res.latestVersion}`);
+      showToast(t('toastFoundUpdate', { ver: res.latestVersion }));
     } else {
-      showToast(res.message || '当前已是最新版本');
+      showToast(res.message || t('toastUpToDate'));
     }
   } catch (err) {
-    showToast(`检查更新失败：${err.message}`);
+    showToast(t('toastCheckFailedMsg', { msg: err.message }));
   } finally {
     btn.disabled = false;
-    btn.textContent = '检查更新';
+    btn.textContent = t('btnCheckUpdate');
   }
 };
 
@@ -477,7 +503,7 @@ $('btnBannerBrowser').onclick = () => {
 $('btnBannerInstall').onclick = async () => {
   const btn = $('btnBannerInstall');
   btn.disabled = true;
-  btn.textContent = '更新中…';
+  btn.textContent = t('btnUpdating');
   $('updateProgressTrack').classList.add('show');
   $('updateProgressFill').style.width = '4%';
   $('updateSpeedLine').style.display = 'block';
@@ -486,16 +512,16 @@ $('btnBannerInstall').onclick = async () => {
     const res = await window.ctrlmateAPI.installUpdate(latestUpdateInfo);
     if (res && res.ok) {
       $('updateProgressFill').style.width = '100%';
-      showToast(res.message || '更新完成');
+      showToast(res.message || t('toastUpdateDone'));
     } else {
-      showToast((res && res.error) || '更新失败');
+      showToast((res && res.error) || t('toastUpdateFailed'));
     }
   } catch (err) {
     const cleanMsg = String(err.message || err).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/i, '');
-    showToast(`更新失败：${cleanMsg}`);
+    showToast(t('toastUpdateFailedMsg', { msg: cleanMsg }));
   } finally {
     btn.disabled = false;
-    btn.textContent = '立即更新';
+    btn.textContent = t('btnUpdateNow');
   }
 };
 
@@ -516,18 +542,18 @@ $('saveNetBtn').onclick = async () => {
     const preferredIp = $('nicSelect').value || '';
     const st = await window.ctrlmateAPI.saveBridgeConfig({ port, preferredIp });
     renderStatus(st);
-    showToast(`✓ 已切换到 ${st.lanUrl}`);
+    showToast(t('toastNetSwitched', { url: st.lanUrl }));
   } catch (err) {
-    showToast(`切换失败: ${err.message}`);
+    showToast(t('toastNetFailed', { msg: err.message }));
   }
 };
 
 $('firewallBtn').onclick = async () => {
   try {
     await window.ctrlmateAPI.addFirewallRule();
-    showToast('已弹出管理员授权，同意后即可放行局域网端口');
+    showToast(t('toastFirewallReq'));
   } catch (err) {
-    showToast(`操作失败: ${err.message}`);
+    showToast(t('toastActionFailed', { msg: err.message }));
   }
 };
 
@@ -540,7 +566,7 @@ $('openCacheBtn').onclick = () => {
 $('regenTokenBtn').onclick = async () => {
   const st = await window.ctrlmateAPI.regenerateToken({});
   renderStatus(st);
-  showToast('✓ 已重置安全 Token，请重新扫码配对');
+  showToast(t('toastTokenRegen'));
 };
 
 // Live events from main process
@@ -556,7 +582,7 @@ window.ctrlmateAPI.onUpdateProgress((p) => {
   if (p && typeof p.percent === 'number') {
     $('updateProgressTrack').classList.add('show');
     $('updateProgressFill').style.width = `${p.percent}%`;
-    $('btnBannerInstall').textContent = `下载 ${p.percent}%`;
+    $('btnBannerInstall').textContent = t('btnDownloading', { pct: p.percent });
     const speedLine = $('updateSpeedLine');
     speedLine.style.display = 'block';
     const src = p.sourceLabel ? ` · ${p.sourceLabel}` : '';
@@ -579,11 +605,13 @@ window.ctrlmateAPI.onClipboardItem(({ item }) => {
 });
 
 async function init() {
+  // Apply browser/system default immediately before IPC returns
+  applyLanguage('system');
+
   try {
     const s = await window.ctrlmateAPI.getSettings();
     applyAboutAndSettings(s);
   } catch {
-    // Runtime state may still be initializing; retry once shortly
     setTimeout(async () => {
       try {
         const s = await window.ctrlmateAPI.getSettings();

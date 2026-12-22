@@ -1,8 +1,18 @@
 const $ = (id) => document.getElementById(id);
+const I18N = window.CtrlMateI18n;
+const t = (key, vars) => (I18N ? I18N.t(key, vars) : key);
 let currentItem = null;
 
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+}
+
+function applyLanguage(pref, resolved) {
+  if (!I18N) return;
+  I18N.setLang(I18N.resolveLang(pref, resolved));
+  document.title = t('popupDocTitle');
+  I18N.applyDom(document);
+  if (currentItem) renderPopup(currentItem);
 }
 
 function escapeHtml(str) {
@@ -18,7 +28,7 @@ function renderPopup(item) {
   if (!item) return;
 
   $('popBadge').className = 'tag in';
-  $('popBadge').textContent = '局域网';
+  $('popBadge').textContent = t('chLan');
 
   const content = $('popContent');
   const actions = $('popActions');
@@ -27,16 +37,16 @@ function renderPopup(item) {
     const fmt = item.originalFormat && item.originalFormat !== 'PNG'
       ? `${item.originalFormat} → PNG`
       : 'PNG';
-    const countLabel = item.batchCount > 1 ? ` · 共 ${item.batchCount} 张` : '';
-    $('popTitle').textContent = `收到 iPhone 图片 (${fmt}${countLabel})`;
+    const countLabel = item.batchCount > 1 ? t('popBatchPhotos', { n: item.batchCount }) : '';
+    $('popTitle').textContent = t('popImgTitle', { fmt, count: countLabel });
     $('popStatus').textContent = item.copiedToClipboard !== false
-      ? '✓ 已写入剪贴板 · 可直接 Ctrl+V'
-      : '✓ 已保存到本地缓存';
+      ? t('popCopiedClip')
+      : t('popSavedCache');
 
     content.innerHTML = `
-      <div class="pop-img-stage" id="popImgDrag" draggable="true" title="按住直接拖入微信 / PPT / Figma / 浏览器">
+      <div class="pop-img-stage" id="popImgDrag" draggable="true" title="${escapeHtml(t('dragImgTitle'))}">
         <img src="${item.thumbDataUrl || ''}" alt="preview" />
-        <span class="pop-drag-pill">🖐 按住直接拖出图片</span>
+        <span class="pop-drag-pill">${escapeHtml(t('popDragImgPill'))}</span>
       </div>`;
 
     const dragEl = $('popImgDrag');
@@ -48,13 +58,13 @@ function renderPopup(item) {
     }
 
     actions.innerHTML = `
-      <button class="btn-chip" id="popOcrBtn">提取文字</button>
-      <button class="btn-chip" id="popFolderBtn" style="background: rgba(128,128,136,0.18); color: var(--text-primary);">打开目录</button>
+      <button class="btn-chip" id="popOcrBtn">${escapeHtml(t('btnOcr'))}</button>
+      <button class="btn-chip" id="popFolderBtn" style="background: rgba(128,128,136,0.18); color: var(--text-primary);">${escapeHtml(t('popOpenFolder'))}</button>
     `;
 
     $('popOcrBtn').onclick = async () => {
       const btn = $('popOcrBtn');
-      btn.textContent = '识别中...';
+      btn.textContent = t('btnOcrRunning');
       btn.disabled = true;
       try {
         const res = await window.ctrlmateAPI.ocrItem({
@@ -63,14 +73,14 @@ function renderPopup(item) {
           copyToClipboard: true,
         });
         if (res && res.ok && res.text) {
-          $('popStatus').textContent = `✓ OCR 已复制 ${res.lineCount || 1} 行文字`;
-          btn.textContent = '已复制文字 ✓';
+          $('popStatus').textContent = t('popOcrDoneStatus', { n: res.lineCount || 1 });
+          btn.textContent = t('popOcrDoneBtn');
         } else {
-          $('popStatus').textContent = '未识别到文字';
-          btn.textContent = '无文字';
+          $('popStatus').textContent = t('popOcrEmptyStatus');
+          btn.textContent = t('popOcrEmptyBtn');
         }
       } catch {
-        btn.textContent = '识别失败';
+        btn.textContent = t('popOcrFailBtn');
       } finally {
         btn.disabled = false;
       }
@@ -84,23 +94,23 @@ function renderPopup(item) {
 
   if (item.kind === 'file') {
     const extLabel = escapeHtml((item.ext || 'FILE').slice(0, 6));
-    const countLabel = item.batchCount > 1 ? ` · 共 ${item.batchCount} 个` : '';
+    const countLabel = item.batchCount > 1 ? t('popBatchFiles', { n: item.batchCount }) : '';
     const sizeText = item.sizeBytes
       ? item.sizeBytes < 1024 * 1024
         ? `${(item.sizeBytes / 1024).toFixed(1)} KB`
         : `${(item.sizeBytes / (1024 * 1024)).toFixed(2)} MB`
       : '';
-    $('popTitle').textContent = `收到 iPhone 文件 (${extLabel}${countLabel})`;
+    $('popTitle').textContent = t('popFileTitle', { ext: extLabel, count: countLabel });
     $('popStatus').textContent = item.copiedToClipboard !== false
-      ? '✓ 已写入剪贴板 · 可直接 Ctrl+V'
-      : '✓ 已保存到本地文件目录';
+      ? t('popCopiedClip')
+      : t('popSavedFiles');
 
     content.innerHTML = `
-      <div class="pop-body-text" id="popFileDrag" draggable="true" title="按住直接拖入微信 / 飞书 / 桌面 / 浏览器" style="display:flex;align-items:center;gap:12px;cursor:grab;padding:12px;">
+      <div class="pop-body-text" id="popFileDrag" draggable="true" title="${escapeHtml(t('dragFileTitle'))}" style="display:flex;align-items:center;gap:12px;cursor:grab;padding:12px;">
         <div style="width:44px;height:44px;border-radius:11px;background:rgba(10,132,255,0.18);color:var(--apple-blue);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0;">${extLabel}</div>
         <div style="min-width:0;flex:1;">
-          <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.originalName || item.filename || '文件')}</div>
-          <div style="font-size:11px;color:var(--text-secondary);margin-top:3px;">${sizeText} · 🖐 按住可直接拖出文件</div>
+          <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.originalName || item.filename || t('defaultFileName'))}</div>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:3px;">${escapeHtml(t('popDragFileHint', { size: sizeText }))}</div>
         </div>
       </div>`;
 
@@ -113,8 +123,8 @@ function renderPopup(item) {
     }
 
     actions.innerHTML = `
-      <button class="btn-chip" id="popOpenFileBtn">打开文件</button>
-      <button class="btn-chip" id="popFolderBtn" style="background: rgba(128,128,136,0.18); color: var(--text-primary);">打开目录</button>
+      <button class="btn-chip" id="popOpenFileBtn">${escapeHtml(t('popOpenFile'))}</button>
+      <button class="btn-chip" id="popFolderBtn" style="background: rgba(128,128,136,0.18); color: var(--text-primary);">${escapeHtml(t('popOpenFolder'))}</button>
     `;
     $('popOpenFileBtn').onclick = () => {
       if (item.filePath) window.ctrlmateAPI.openFile(item.filePath);
@@ -126,29 +136,29 @@ function renderPopup(item) {
   }
 
   // Text arrival
-  $('popTitle').textContent = '收到 iPhone 剪贴板';
+  $('popTitle').textContent = t('popTextTitle');
   $('popStatus').textContent = item.copiedToClipboard !== false
-    ? '✓ 已写入剪贴板 · 直接 Ctrl+V'
-    : '✓ 已同步到流转历史';
+    ? t('popCopiedClip')
+    : t('popSyncedHistory');
 
   content.innerHTML = `<div class="pop-body-text">${escapeHtml(item.text || '')}</div>`;
 
   const btns = [];
   if (item.otpCode) {
-    btns.push(`<button class="btn-chip green" id="popOtpBtn">🔑 复制验证码 ${escapeHtml(item.otpCode)}</button>`);
+    btns.push(`<button class="btn-chip green" id="popOtpBtn">${escapeHtml(t('btnCopyOtp', { code: item.otpCode }))}</button>`);
   }
   if (item.firstUrl) {
-    btns.push(`<button class="btn-chip" id="popUrlBtn">↗ 打开链接</button>`);
+    btns.push(`<button class="btn-chip" id="popUrlBtn">${escapeHtml(t('btnOpenUrl'))}</button>`);
   }
   if (!btns.length) {
-    btns.push(`<button class="btn-chip" id="popCopyBtn">重新复制</button>`);
+    btns.push(`<button class="btn-chip" id="popCopyBtn">${escapeHtml(t('popCopyAgain'))}</button>`);
   }
   actions.innerHTML = btns.join('');
 
   if ($('popOtpBtn')) {
     $('popOtpBtn').onclick = async () => {
       await window.ctrlmateAPI.copyText(item.otpCode);
-      $('popStatus').textContent = `✓ 已单独复制验证码 ${item.otpCode}`;
+      $('popStatus').textContent = t('popOtpCopiedStatus', { code: item.otpCode });
     };
   }
   if ($('popUrlBtn')) {
@@ -157,7 +167,7 @@ function renderPopup(item) {
   if ($('popCopyBtn')) {
     $('popCopyBtn').onclick = async () => {
       await window.ctrlmateAPI.copyText(item.text || '');
-      $('popStatus').textContent = '✓ 已重新写入剪贴板';
+      $('popStatus').textContent = t('popRecopiedStatus');
     };
   }
 }
@@ -169,6 +179,13 @@ shell.addEventListener('mouseenter', () => window.ctrlmateAPI.pausePopupTimer(tr
 shell.addEventListener('mouseleave', () => window.ctrlmateAPI.pausePopupTimer(false));
 
 window.ctrlmateAPI.onPopupData(({ item }) => renderPopup(item));
-window.ctrlmateAPI.onSettingsChanged((s) => applyTheme(s.theme));
+window.ctrlmateAPI.onSettingsChanged((s) => {
+  applyTheme(s.theme);
+  applyLanguage(s.language || 'system', s.resolvedLanguage);
+});
 
-window.ctrlmateAPI.getSettings().then((s) => applyTheme(s.theme));
+applyLanguage('system');
+window.ctrlmateAPI.getSettings().then((s) => {
+  applyTheme(s.theme);
+  applyLanguage(s.language || 'system', s.resolvedLanguage);
+}).catch(() => {});

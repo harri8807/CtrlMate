@@ -1,4 +1,6 @@
 const $ = (id) => document.getElementById(id);
+const I18N = window.CtrlMateI18n;
+const t = (key, vars) => (I18N ? I18N.t(key, vars) : key);
 let pairInfo = null;
 
 function showToast(msg) {
@@ -13,9 +15,17 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
 }
 
+function applyLanguage(pref, resolved) {
+  if (!I18N) return;
+  I18N.setLang(I18N.resolveLang(pref, resolved));
+  document.title = t('wizDocTitle');
+  I18N.applyDom(document);
+  if (pairInfo) renderQr();
+}
+
 function renderQr() {
   if (!pairInfo) return;
-  $('qrBox').innerHTML = pairInfo.lanQrSvg || '无法生成二维码';
+  $('qrBox').innerHTML = pairInfo.lanQrSvg || t('wizQrFailed');
   $('activeUrlText').textContent = pairInfo.mobileUrl || '';
 }
 
@@ -44,7 +54,7 @@ $('copyActiveUrlBtn').onclick = async () => {
   const txt = $('activeUrlText').textContent;
   if (txt && txt.startsWith('http')) {
     await window.ctrlmateAPI.copyText(txt);
-    showToast('✓ 已复制扫码链接');
+    showToast(t('wizToastCopiedUrl'));
   }
 };
 
@@ -54,7 +64,7 @@ document.querySelectorAll('[data-copy-target]').forEach((btn) => {
     const txt = $(targetId).textContent;
     if (txt) {
       await window.ctrlmateAPI.copyText(txt);
-      showToast('✓ 已复制到剪贴板');
+      showToast(t('wizToastCopied'));
     }
   });
 });
@@ -62,9 +72,9 @@ document.querySelectorAll('[data-copy-target]').forEach((btn) => {
 $('wizFirewallBtn').onclick = async () => {
   try {
     await window.ctrlmateAPI.addFirewallRule();
-    showToast('已请求管理员权限放行防火墙端口');
+    showToast(t('wizToastFwReq'));
   } catch (err) {
-    showToast(`操作失败: ${err.message}`);
+    showToast(t('toastActionFailed', { msg: err.message }));
   }
 };
 
@@ -72,12 +82,16 @@ $('copyFwBtn').onclick = async () => {
   const txt = $('fwCmdText').textContent;
   if (txt) {
     await window.ctrlmateAPI.copyText(txt);
-    showToast('✓ 已复制防火墙命令');
+    showToast(t('wizToastCopiedFw'));
   }
 };
 
 $('closeBtn').onclick = () => window.ctrlmateAPI.hideWindow();
-window.ctrlmateAPI.onSettingsChanged((s) => applyTheme(s.theme));
+window.ctrlmateAPI.onSettingsChanged((s) => {
+  applyTheme(s.theme);
+  applyLanguage(s.language || 'system', s.resolvedLanguage);
+  if (s.isStoreBuild && $('wizFirewallBtn')) $('wizFirewallBtn').style.display = 'none';
+});
 window.ctrlmateAPI.onStatusSync(() => {
   window.ctrlmateAPI.getPairingInfo().then(renderPairInfo).catch(() => {});
 });
@@ -88,10 +102,17 @@ if (window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen)
 }
 
 async function init() {
-  const s = await window.ctrlmateAPI.getSettings();
-  applyTheme(s.theme);
-  const info = await window.ctrlmateAPI.getPairingInfo();
-  renderPairInfo(info);
+  applyLanguage('system');
+  try {
+    const s = await window.ctrlmateAPI.getSettings();
+    applyTheme(s.theme);
+    applyLanguage(s.language || 'system', s.resolvedLanguage);
+    if (s.isStoreBuild && $('wizFirewallBtn')) $('wizFirewallBtn').style.display = 'none';
+  } catch {}
+  try {
+    const info = await window.ctrlmateAPI.getPairingInfo();
+    renderPairInfo(info);
+  } catch {}
 }
 
 init();
