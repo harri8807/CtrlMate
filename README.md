@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#download)
 [![iPhone](https://img.shields.io/badge/iPhone-No%20app%20needed-black.svg)](#how-it-works)
+[![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-CtrlMate-0078D6?style=flat&logo=microsoft&logoColor=white)](https://apps.microsoft.com/detail/9N0Z56B581CJ)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/omesut)
 
 [简体中文](./README.zh-CN.md) · [Download](#download) · [iOS Shortcuts guide](./docs/IOS_SHORTCUTS_GUIDE.md)
@@ -42,7 +43,8 @@ flowchart LR
 
 ## Download
 
-Grab the latest `CtrlMate-Setup-x.y.z.exe` (installer) or `CtrlMate-Portable-x.y.z.exe` (no install) from the [Releases page](https://github.com/harri8807/CtrlMate/releases).
+- **Microsoft Store (Official Signed MSIX)**: Get **[CtrlMate on Microsoft Store](https://apps.microsoft.com/detail/9N0Z56B581CJ)** ($0.99) — officially signed MSIX package with Store-managed updates and native Windows StartupTask, and a great way to support ongoing development.
+- **GitHub Releases (Free & Open Source)**: Grab the latest `CtrlMate-Setup-x.y.z.exe` (installer) or `CtrlMate-Portable-x.y.z.exe` (no install) from the [Releases page](https://github.com/harri8807/CtrlMate/releases).
 
 Requirements: Windows 10/11 (x64) and an iPhone on the same local Wi-Fi network.
 

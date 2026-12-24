@@ -2,7 +2,7 @@
 
 **iPhone × Windows 零 App 轻量局域网剪贴板与传图伴侣**（PodMate 姊妹产品）
 
-> **Author**: [o_mesut](https://x.com/o_mesut_) · **License**: MIT · **Version**: `v0.3.0` · [English](./README.md) · [下载最新版](https://github.com/harri8807/CtrlMate/releases)
+> **Author**: [o_mesut](https://x.com/o_mesut_) · **License**: MIT · **Version**: `v0.3.0` · [English](./README.md) · [Microsoft Store](https://apps.microsoft.com/detail/9N0Z56B581CJ) · [GitHub Releases](https://github.com/harri8807/CtrlMate/releases)
 
 ![CtrlMate 演示：iPhone 传图直达 Windows Ctrl+V 与离线 OCR](./docs/demo.gif)
 
@@ -17,6 +17,11 @@
 - **单键智能双向剪贴板**：Windows 端通过 Win32 `AddClipboardFormatListener` 零轮询监听本机 `Ctrl+C`（文字 + 截图）；iPhone 端只需一个按钮（控制中心 / Action Button），自动判断是推送手机新剪贴板到电脑，还是拉取电脑新剪贴板到 iPhone。
 - **验证码 & 链接智能芯片**：收到短信验证码或网页链接时，浮窗与历史卡片自动提取高亮，一键单独复制验证码或打开网页。
 - **100% 本地局域网直连**：数据完全不经过任何第三方服务器，单文件最高支持 150 MB 双向互传，内置扫码网页并支持 iPhone 添加到主屏幕。
+
+## 下载与安装
+
+- **Microsoft Store（官方签名 MSIX）**：前往 **[Microsoft Store 获取 CtrlMate](https://apps.microsoft.com/detail/9N0Z56B581CJ)**（$0.99），采用官方签名 MSIX 封装，支持原生 StartupTask 自启与商店静默更新，也欢迎借此支持作者持续维护。
+- **GitHub Releases（免费开源）**：前往 [Releases 页面](https://github.com/harri8807/CtrlMate/releases) 下载 `CtrlMate-Setup-x.y.z.exe`（标准安装版）或 `CtrlMate-Portable-x.y.z.exe`（单文件便携版）。
 
 ## 快速开始（从源码构建）
 
